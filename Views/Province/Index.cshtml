@@ -1,0 +1,42 @@
+@model List<Province>
+@{ ViewData["Title"] = "Tỉnh / Phường xã"; var region = (string)ViewBag.Region; var hits = ViewBag.Hits as List<SearchHit>; }
+<div class="card mb-3"><div class="card-body">
+    <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
+        <input name="q" value="@ViewBag.Q" class="form-control form-control-sm" placeholder="Tìm tỉnh / phường xã / tên cũ..." style="max-width:280px" />
+        <select name="region" class="form-select form-select-sm" style="max-width:150px" onchange="this.form.submit()">
+            <option value="">— Mọi miền —</option>
+            @foreach (var r in new[] { "Bắc", "Trung", "Nam" }) { <option value="@r" selected="@(region==r)">Miền @r</option> }
+        </select>
+        <button class="btn btn-sm btn-primary">Lọc</button>
+    </form>
+    @if (hits != null)
+    {
+        <hr class="my-2" /><div class="small fw-semibold mb-1">Kết quả tìm "@ViewBag.Q":</div>
+        @if (hits.Count == 0) { <div class="text-muted small">Không có kết quả.</div> }
+        else
+        {
+            <div class="list-group list-group-flush">
+            @foreach (var h in hits)
+            {
+                <a href="@(h.Code != null ? "/Province/Detail/" + h.Code : "#")" class="list-group-item list-group-item-action py-1 px-2">
+                    <span class="badge bg-light text-dark border me-1">@h.Type</span><b>@h.Name</b> <span class="text-muted small">— @h.Detail</span></a>
+            }
+            </div>
+        }
+    }
+</div></div>
+<div class="card"><div class="card-body">
+    <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Mã</th><th>Tên</th><th>Loại</th><th>Miền</th><th>Sáp nhập từ</th></tr></thead>
+        <tbody>
+        @foreach (var p in Model)
+        {
+            <tr style="cursor:pointer" onclick="location.href='/Province/Detail/@p.Code'">
+                <td class="small fw-semibold">@p.Code</td><td class="fw-semibold">@p.Name</td>
+                <td class="small">@p.Kind</td><td class="small">@p.Region</td>
+                <td class="small text-muted">@(p.MergedFrom ?? "— giữ nguyên —")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div></div>

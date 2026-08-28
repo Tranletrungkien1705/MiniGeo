@@ -1,0 +1,40 @@
+@{ ViewData["Title"] = "Chuyển địa chỉ cũ → mới"; var r = ViewBag.Result as ConvertResult; }
+<div class="row g-3">
+    <div class="col-lg-6"><div class="card"><div class="card-body">
+        <h6 class="fw-bold mb-2">Tra đơn vị mới của tỉnh/thành cũ</h6>
+        <p class="small text-muted">Nhập tên tỉnh/thành trước sáp nhập 2025 để xem nay thuộc đơn vị nào.</p>
+        <form method="get" class="d-flex gap-2">
+            <input name="old" value="@ViewBag.Old" class="form-control" placeholder="VD Bình Dương, Hà Giang, Bến Tre..." required />
+            <button class="btn btn-primary">Tra</button>
+        </form>
+        @if (r != null)
+        {
+            <div class="mt-3">
+            @if (r.ok)
+            {
+                <div class="card border-0" style="background:#eff6fb"><div class="card-body text-center py-3">
+                    <div class="d-flex align-items-center justify-content-center gap-2">
+                        <span class="badge bg-secondary" style="font-size:14px">@r.oldName</span>
+                        <i class="bi bi-arrow-right" style="color:#0369a1;font-size:20px"></i>
+                        <span class="badge bg-primary" style="font-size:14px">@r.newProvince</span>
+                    </div>
+                    <div class="small text-muted mt-2">@r.kind · Miền @r.region</div>
+                    <div class="small mt-1">@r.msg</div>
+                </div></div>
+            }
+            else { <div class="alert alert-warning py-2 small mb-0">@r.msg</div> }
+            </div>
+        }
+    </div></div></div>
+    <div class="col-lg-6"><div class="card"><div class="card-body">
+        <h6 class="fw-bold mb-2">Thử nhanh</h6>
+        <div class="d-flex flex-wrap gap-1">
+            @foreach (var s in new[] { "Bình Dương", "Bà Rịa - Vũng Tàu", "Hà Giang", "Yên Bái", "Hải Dương", "Quảng Nam", "Bến Tre", "Kiên Giang", "Hậu Giang", "Bắc Kạn" })
+            {
+                <a href="/Map?old=@Uri.EscapeDataString(s)" class="badge bg-light text-dark border text-decoration-none">@s</a>
+            }
+        </div>
+        <hr />
+        <div class="small text-muted">API: <code>GET /api/convert?old=Bình Dương</code> → trả đơn vị mới. Dùng chung cho các app khác trong hệ (chuẩn hóa địa chỉ sau sáp nhập).</div>
+    </div></div></div>
+</div>
