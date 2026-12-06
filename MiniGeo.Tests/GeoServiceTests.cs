@@ -73,4 +73,34 @@ public class GeoServiceTests
             Assert.True(d.Wards > 0);
         }
     }
+
+    [Fact]
+    public async Task Distance_HanoiToHcm_CalculatesHaversine()
+    {
+        var (db, svc, conn) = await NewSvc(); using (conn)
+        {
+            var d = await svc.DistanceAsync("01", "79");
+            Assert.True(d.Ok);
+            Assert.InRange(d.DistanceKm, 1100, 1200);
+            Assert.Equal("Nam", d.Bearing);
+        }
+    }
+
+    [Fact]
+    public async Task LookupAddress_And_Autocomplete_And_Boundary_Work()
+    {
+        var (db, svc, conn) = await NewSvc(); using (conn)
+        {
+            var auto = await svc.AutocompleteAsync("Sài Gòn");
+            Assert.NotEmpty(auto);
+
+            var lookup = await svc.LookupAddressAsync("Phường Sài Gòn, Quận 1, Bình Dương");
+            Assert.True(lookup.Ok);
+            Assert.Equal("79", lookup.ProvinceCode);
+            Assert.Equal("TP. Hồ Chí Minh", lookup.ProvinceName);
+
+            var boundary = await svc.BoundaryAsync("01");
+            Assert.NotNull(boundary);
+        }
+    }
 }

@@ -9,6 +9,12 @@ public class Province
     public string Kind { get; set; } = "Tỉnh";        // Tỉnh | Thành phố Trung ương
     public string Region { get; set; } = "";          // Bắc | Trung | Nam
     public string? MergedFrom { get; set; }           // các tỉnh cũ đã nhập (nếu có)
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public double? AreaKm2 { get; set; }
+    public long? Population { get; set; }
+    public string? AdminCenter { get; set; }
+    public string? BoundaryGeoJson { get; set; }
     public List<Ward> Wards { get; set; } = new();
     public List<OldProvince> OldUnits { get; set; } = new();
 }
@@ -22,6 +28,9 @@ public class Ward
     public int ProvinceId { get; set; }
     public Province? Province { get; set; }
     public string? MergedFrom { get; set; }           // các xã/phường cũ nhập lại
+    public string? OldDistrict { get; set; }          // quận/huyện trước sáp nhập 2025
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
 }
 
 // Bản đồ tỉnh CŨ (trước 2025) → tỉnh MỚI, phục vụ chuyển đổi địa chỉ cũ.
