@@ -103,4 +103,27 @@ public class GeoServiceTests
             Assert.NotNull(boundary);
         }
     }
+
+    [Fact]
+    public async Task Seeder_Backfill_IsIdempotent_And_PopulatesHubs()
+    {
+        var (db, _, conn) = await NewSvc(); using (conn)
+        {
+            var p1 = await db.Provinces.CountAsync();
+            var w1 = await db.Wards.CountAsync();
+            var o1 = await db.OldProvinces.CountAsync();
+
+            Assert.Equal(34, p1);
+            Assert.True(w1 >= 40);
+            Assert.Equal(63, o1);
+            Assert.True(await db.Wards.AnyAsync(w => w.Code == "20CK01")); // Cửa khẩu Hữu Nghị
+            Assert.True(await db.Wards.AnyAsync(w => w.Code == "79CB01")); // Cảng Cát Lái
+            Assert.True(await db.Wards.AnyAsync(w => w.Code == "01KH01")); // Kho Long Biên
+
+            await Seeder.SeedAsync(db);
+            Assert.Equal(p1, await db.Provinces.CountAsync());
+            Assert.Equal(w1, await db.Wards.CountAsync());
+            Assert.Equal(o1, await db.OldProvinces.CountAsync());
+        }
+    }
 }

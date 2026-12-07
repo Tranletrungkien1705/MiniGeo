@@ -67,6 +67,33 @@ public static class Seeder
         ("68","Phường Xuân Hương - Đà Lạt","Phường","Phường 1, Phường 2, Phường 3, Phường 4","TP. Đà Lạt",11.9465,108.4419)
     };
 
+    // Cửa khẩu, cảng biển, kho fulfillment trọng điểm & phường trung tâm bổ sung (mã định danh cố định, idempotent).
+    private static readonly (string pcode, string code, string name, string kind, string? merged, string oldDist, double lat, double lng)[] HubWards =
+    {
+        ("20","20CK01","Cửa khẩu Quốc tế Hữu Nghị","Cửa khẩu","Thị trấn Đồng Đăng","Huyện Cao Lộc (Lạng Sơn)",21.9708,106.7125),
+        ("20","20CK02","Cửa khẩu Tân Thanh","Cửa khẩu","Xã Tân Thanh","Huyện Văn Lãng (Lạng Sơn)",21.9996,106.6472),
+        ("22","22CK01","Cửa khẩu Quốc tế Móng Cái","Cửa khẩu","Phường Trần Phú - Hòa Lạc","TP. Móng Cái (Quảng Ninh)",21.5276,107.9718),
+        ("10","10CK01","Cửa khẩu Quốc tế Lào Cai","Cửa khẩu","Phường Lào Cai","TP. Lào Cai",22.5056,103.9636),
+        ("31","31CB01","Cảng Hải Phòng (Chùa Vẽ - Lạch Huyện)","Cảng biển","Đông Hải 1 - Cát Hải","Quận Hải An / Huyện Cát Hải",20.8502,106.7426),
+        ("79","79CB01","Cảng Cát Lái (Tân Cảng Sài Gòn)","Cảng biển","Phường Cát Lái","TP. Thủ Đức (TP.HCM)",10.7574,106.7918),
+        ("79","79KH01","Kho Thủ Đức (Fulfillment Hub Miền Nam)","Kho trung chuyển","Phường Linh Trung - Tân Phú","TP. Thủ Đức (TP.HCM)",10.8698,106.7834),
+        ("01","01KH01","Kho Long Biên (Fulfillment Hub Miền Bắc)","Kho trung chuyển","Phường Phúc Lợi - Việt Hưng","Quận Long Biên (Hà Nội)",21.0456,105.9182),
+        ("48","48KH01","Kho Đà Nẵng (Fulfillment Hub Miền Trung)","Kho trung chuyển","Phường Hòa Khánh Bắc","Quận Liên Chiểu (Đà Nẵng)",16.0775,108.1384),
+        ("48","48CB01","Cảng Tiên Sa - Liên Chiểu","Cảng biển","Phường Thọ Quang","Quận Sơn Trà (Đà Nẵng)",16.1228,108.2215),
+        ("72","72CK01","Cửa khẩu Quốc tế Mộc Bài","Cửa khẩu","Xã Lợi Thuận","Huyện Bến Cầu (Tây Ninh)",11.0776,106.1742),
+        ("45","45CK01","Cửa khẩu Quốc tế Lao Bảo","Cửa khẩu","Thị trấn Lao Bảo","Huyện Hướng Hóa (Quảng Trị)",16.6203,106.5974),
+        ("89","89CK01","Cửa khẩu Quốc tế Tịnh Biên","Cửa khẩu","Phường Tịnh Biên","Thị xã Tịnh Biên (An Giang)",10.6063,104.9389),
+        ("70","70KH01","Kho vận ICD Sóng Thần - Biên Hòa","Kho trung chuyển","Phường An Bình","TP. Biên Hòa (Đồng Nai)",10.9032,106.7579),
+        ("27","27KH01","Kho Công nghiệp Yên Phong - VSIP Bắc Ninh","Kho trung chuyển","Xã Yên Trung","Huyện Yên Phong (Bắc Ninh)",21.1984,105.9776),
+        ("92","92KH01","Kho Trung chuyển Cần Thơ (Hub ĐBSCL)","Kho trung chuyển","Phường Hưng Phú","Quận Cái Răng (Cần Thơ)",10.0155,105.7924),
+        ("56","56CB01","Cảng Quốc tế Cam Ranh","Cảng biển","Phường Cam Linh","TP. Cam Ranh (Khánh Hòa)",11.8842,109.1678),
+        ("01","01KH02","Kho Nội Bài (Air Cargo Hub)","Kho trung chuyển","Xã Phú Minh","Huyện Sóc Sơn (Hà Nội)",21.2187,105.8042),
+        ("79","79KH02","Kho Tân Sơn Nhất (Air Express Hub)","Kho trung chuyển","Phường 2","Quận Tân Bình (TP.HCM)",10.8185,106.6588),
+        ("38","38W001","Phường Hạc Thành","Phường","Lam Sơn, Ba Đình, Điện Biên","TP. Thanh Hóa",19.8075,105.7764),
+        ("40","40W001","Phường Thành Vinh","Phường","Hưng Bình, Lê Mao, Quang Trung","TP. Vinh (Nghệ An)",18.6754,105.6801),
+        ("66","66W001","Phường Buôn Ma Thuột","Phường","Thắng Lợi, Tân Lợi, Tự An","TP. Buôn Ma Thuột (Đắk Lắk)",12.6797,108.0447)
+    };
+
     private static string BuildBoundaryGeoJson(string code, string name, double lat, double lng, double areaKm2)
     {
         var halfSide = Math.Clamp(Math.Sqrt(Math.Max(200, areaKm2)) / 220.0, 0.14, 0.75);
@@ -88,74 +115,135 @@ public static class Seeder
         await db.Database.EnsureCreatedAsync();
         await MigrateSchemaAsync(db);
 
-        if (!await db.Provinces.AnyAsync())
-        {
-            var provinces = P.Select(x => new Province
-            {
-                Code = x.code,
-                Name = x.name,
-                Kind = x.kind,
-                Region = x.region,
-                MergedFrom = x.merged,
-                Latitude = x.lat,
-                Longitude = x.lng,
-                AreaKm2 = x.areaKm2,
-                Population = x.pop,
-                AdminCenter = x.center,
-                BoundaryGeoJson = BuildBoundaryGeoJson(x.code, x.name, x.lat, x.lng, x.areaKm2)
-            }).ToList();
-            db.Provinces.AddRange(provinces);
-            await db.SaveChangesAsync();
+        await SeedRichEnterpriseDataAsync(db);
+    }
 
-            var byCode = provinces.ToDictionary(p => p.Code);
-            var olds = new List<OldProvince>();
-            foreach (var p in provinces)
+    /// <summary>Backfill đầy đủ 34 tỉnh/TP, 63 đơn vị cũ, phường trọng điểm &amp; cửa khẩu/cảng/kho logistics — 100% idempotent.</summary>
+    public static async Task SeedRichEnterpriseDataAsync(AppDbContext db)
+    {
+        // 1. Đảm bảo đủ 34 tỉnh/TP sau sáp nhập 2025 + backfill tọa độ/GeoJSON
+        var existingProvinces = await db.Provinces.IgnoreQueryFilters().ToListAsync();
+        var provByCode = existingProvinces.ToDictionary(p => p.Code, StringComparer.OrdinalIgnoreCase);
+        bool provDirty = false;
+
+        foreach (var x in P)
+        {
+            if (!provByCode.TryGetValue(x.code, out var pv))
             {
-                var names = string.IsNullOrWhiteSpace(p.MergedFrom)
-                    ? new[] { p.Name.Replace("TP. ", "").Replace("Thành phố ", "") }
-                    : p.MergedFrom.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                foreach (var nm in names)
-                    olds.Add(new OldProvince { OldName = nm, OldCode = "", NewProvinceId = p.Id });
+                pv = new Province
+                {
+                    Code = x.code,
+                    Name = x.name,
+                    Kind = x.kind,
+                    Region = x.region,
+                    MergedFrom = x.merged,
+                    Latitude = x.lat,
+                    Longitude = x.lng,
+                    AreaKm2 = x.areaKm2,
+                    Population = x.pop,
+                    AdminCenter = x.center,
+                    BoundaryGeoJson = BuildBoundaryGeoJson(x.code, x.name, x.lat, x.lng, x.areaKm2)
+                };
+                db.Provinces.Add(pv);
+                provByCode[x.code] = pv;
+                provDirty = true;
             }
-            db.OldProvinces.AddRange(olds);
-
-            int wc = 1;
-            foreach (var w in W)
-                if (byCode.TryGetValue(w.pcode, out var pv))
-                    db.Wards.Add(new Ward
-                    {
-                        Code = pv.Code + wc++.ToString("D3"),
-                        Name = w.name,
-                        Kind = w.kind,
-                        ProvinceId = pv.Id,
-                        MergedFrom = w.merged,
-                        OldDistrict = w.oldDist,
-                        Latitude = w.lat,
-                        Longitude = w.lng
-                    });
-
-            await db.SaveChangesAsync();
-            return;
-        }
-
-        // Backfill tọa độ/diện tích/dân số cho DB đã seed từ phiên bản trước
-        var metaByCode = P.ToDictionary(x => x.code);
-        var existing = await db.Provinces.ToListAsync();
-        bool dirty = false;
-        foreach (var pv in existing)
-        {
-            if (metaByCode.TryGetValue(pv.Code, out var m) && (pv.Latitude == null || pv.BoundaryGeoJson == null))
+            else if (pv.Latitude == null || pv.BoundaryGeoJson == null)
             {
-                pv.Latitude = m.lat;
-                pv.Longitude = m.lng;
-                pv.AreaKm2 = m.areaKm2;
-                pv.Population = m.pop;
-                pv.AdminCenter = m.center;
-                pv.BoundaryGeoJson = BuildBoundaryGeoJson(m.code, m.name, m.lat, m.lng, m.areaKm2);
-                dirty = true;
+                pv.Latitude = x.lat;
+                pv.Longitude = x.lng;
+                pv.AreaKm2 = x.areaKm2;
+                pv.Population = x.pop;
+                pv.AdminCenter = x.center;
+                pv.BoundaryGeoJson = BuildBoundaryGeoJson(x.code, x.name, x.lat, x.lng, x.areaKm2);
+                provDirty = true;
             }
         }
-        if (dirty) await db.SaveChangesAsync();
+        if (provDirty) await db.SaveChangesAsync();
+
+        // 2. Đảm bảo đủ ánh xạ tỉnh cũ (63 tỉnh trước 2025 → 34 tỉnh mới)
+        var existingOlds = (await db.OldProvinces.IgnoreQueryFilters()
+            .Select(o => new { o.NewProvinceId, o.OldName })
+            .ToListAsync())
+            .Select(o => $"{o.NewProvinceId}::{o.OldName}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        bool oldDirty = false;
+        foreach (var p in provByCode.Values)
+        {
+            var names = string.IsNullOrWhiteSpace(p.MergedFrom)
+                ? new[] { p.Name.Replace("TP. ", "").Replace("Thành phố ", "") }
+                : p.MergedFrom.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (var nm in names)
+            {
+                var key = $"{p.Id}::{nm}";
+                if (existingOlds.Contains(key)) continue;
+                db.OldProvinces.Add(new OldProvince { OldName = nm, OldCode = "", NewProvinceId = p.Id });
+                existingOlds.Add(key);
+                oldDirty = true;
+            }
+        }
+        if (oldDirty) await db.SaveChangesAsync();
+
+        // 3. Đảm bảo các phường trọng điểm ban đầu + 22 cửa khẩu / cảng / kho fulfillment
+        var existingWardCodes = (await db.Wards.IgnoreQueryFilters().Select(w => w.Code).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var existingWardNames = (await db.Wards.IgnoreQueryFilters().Select(w => new { w.ProvinceId, w.Name }).ToListAsync())
+            .Select(w => $"{w.ProvinceId}::{w.Name}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        bool wardDirty = false;
+        int wc = 1;
+        foreach (var w in W)
+        {
+            var seq = wc++;
+            if (!provByCode.TryGetValue(w.pcode, out var pv)) continue;
+            var nameKey = $"{pv.Id}::{w.name}";
+            if (existingWardNames.Contains(nameKey)) continue;
+
+            var code = pv.Code + seq.ToString("D3");
+            if (existingWardCodes.Contains(code))
+                code = $"{pv.Code}A{seq:D2}";
+            if (existingWardCodes.Contains(code)) continue;
+
+            db.Wards.Add(new Ward
+            {
+                Code = code,
+                Name = w.name,
+                Kind = w.kind,
+                ProvinceId = pv.Id,
+                MergedFrom = w.merged,
+                OldDistrict = w.oldDist,
+                Latitude = w.lat,
+                Longitude = w.lng
+            });
+            existingWardCodes.Add(code);
+            existingWardNames.Add(nameKey);
+            wardDirty = true;
+        }
+
+        foreach (var hw in HubWards)
+        {
+            if (!provByCode.TryGetValue(hw.pcode, out var pv)) continue;
+            var nameKey = $"{pv.Id}::{hw.name}";
+            if (existingWardCodes.Contains(hw.code) || existingWardNames.Contains(nameKey)) continue;
+
+            db.Wards.Add(new Ward
+            {
+                Code = hw.code,
+                Name = hw.name,
+                Kind = hw.kind,
+                ProvinceId = pv.Id,
+                MergedFrom = hw.merged,
+                OldDistrict = hw.oldDist,
+                Latitude = hw.lat,
+                Longitude = hw.lng
+            });
+            existingWardCodes.Add(hw.code);
+            existingWardNames.Add(nameKey);
+            wardDirty = true;
+        }
+        if (wardDirty) await db.SaveChangesAsync();
     }
 
     private static async Task MigrateSchemaAsync(AppDbContext db)
