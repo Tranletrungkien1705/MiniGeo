@@ -114,6 +114,8 @@ function ShellLayout() {
             <div className="breadcrumb"><span>MiniGeo</span><span>›</span><span>{activeMod.label}</span><span>›</span><strong>{activeItem?.label}</strong></div>
             <div className="subbar-right">
               <div className="topbar-pill"><span className="muted">Chuẩn:</span><b>2 cấp (Tỉnh → Phường/Xã)</b></div>
+              <a href={api.exportExcelUrl()} className="btn xs ghost">Xuất Excel (.xlsx)</a>
+              <a href={api.exportPdfUrl()} target="_blank" rel="noreferrer" className="btn xs ghost">In / Tải PDF</a>
               <a href="/swagger" target="_blank" rel="noreferrer" className="btn xs ghost">Swagger</a>
             </div>
           </div>
@@ -224,6 +226,9 @@ function Dashboard() {
     <>
       <div className="toolbar">
         <div><h1>Tổng quan Địa giới Hành chính VN 2025</h1><div className="muted">Hệ thống danh mục 2 cấp (Quốc gia → Tỉnh/TP → Phường/Xã/Đặc khu) và công cụ chuyển đổi tỉnh cũ.</div></div>
+        <div className="sp" />
+        <a href={api.exportExcelUrl()} className="btn ghost sm">Xuất Excel (.xlsx)</a>
+        <a href={api.exportPdfUrl()} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
       </div>
       <div className="kpi-grid">
         <div className="kpi"><div className="kpi-top"><span className="kpi-label">Tổng ĐVHC Cấp tỉnh</span><span className="kpi-icon"><Icon name="globe" /></span></div><div className="kpi-val">{d.provinces}</div><div className="kpi-sub"><span>Sau sáp nhập 2025</span><span className="delta-up">Chuẩn 2025</span></div></div>
@@ -273,6 +278,8 @@ function Provinces() {
         <div className="sp" />
         <select style={{ maxWidth: 160 }} value={region} onChange={e => setRegion(e.target.value)}><option value="">— Vùng miền —</option>{REGIONS.map(r => <option key={r} value={r}>Miền {r}</option>)}</select>
         <input style={{ maxWidth: 220 }} placeholder="Lọc tên tỉnh / mã / tỉnh cũ…" value={q} onChange={e => setQ(e.target.value)} />
+        <a href={api.exportExcelUrl(region || null)} className="btn ghost sm">Xuất Excel (.xlsx)</a>
+        <a href={api.exportPdfUrl(region || null)} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
       </div>
       <div className="card" style={{ padding: 0 }}>
         <div className="table-wrap">
@@ -304,6 +311,9 @@ function Hierarchy() {
     <>
       <div className="toolbar">
         <div><h1>Cây Phân cấp Hành chính ({tree.country})</h1><div className="muted">{tree.model} · Tổng {tree.totalProvinces} tỉnh/TP và {tree.totalWards} phường/xã mẫu.</div></div>
+        <div className="sp" />
+        <a href={api.exportExcelUrl()} className="btn ghost sm">Xuất Excel (.xlsx)</a>
+        <a href={api.exportPdfUrl()} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
       </div>
       {tree.regions.map(reg => (
         <div className="card" key={reg.region}>

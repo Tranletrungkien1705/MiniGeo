@@ -22,6 +22,8 @@ export const api = {
   distance: (from, to) => req(`/distance?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   lookup: (address) => req('/lookup', { method: 'POST', body: { address } }),
   search: (q) => req(`/search?q=${encodeURIComponent(q)}`),
-  convert: (old) => req(`/convert?old=${encodeURIComponent(old)}`)
+  convert: (old) => req(`/convert?old=${encodeURIComponent(old)}`),
+  exportExcelUrl: (region) => `${base}/export/geo.xlsx${region ? `?region=${encodeURIComponent(region)}` : ''}`,
+  exportPdfUrl: (region) => `${base}/export/geo.pdf${region ? `?region=${encodeURIComponent(region)}` : ''}`
 }
 export const REGIONS = ['Bắc', 'Trung', 'Nam']

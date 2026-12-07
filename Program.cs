@@ -18,6 +18,7 @@ builder.Services.AddDbContext<AppDbContext>(o =>
     else o.UseSqlite(conn);
 });
 builder.Services.AddScoped<IGeoService, GeoService>();
+builder.Services.AddScoped<IGeoExportService, GeoExportService>();
 builder.Services.AddFleetObs();
 builder.Services.AddControllersWithViews();
 
