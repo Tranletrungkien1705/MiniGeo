@@ -100,3 +100,44 @@ public class LeadTimeMatrix
     public double SlaPenaltyPct { get; set; } = 5.0;
     public bool IsActive { get; set; } = true;
 }
+
+// Điểm Đại lý 3S/1S & Geo-Fencing toàn quốc (tích hợp từ DealerLocator).
+public class DealerLocation
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = "";                 // VD: DL-HN-01, DL-HCM-01
+    public string Name { get; set; } = "";
+    public string DealerTier { get; set; } = "3S";         // 3S | 1S | ServiceCenter
+    public string Brand { get; set; } = "Hyundai";         // Hyundai | VinaCore
+    public string ProvinceCode { get; set; } = "";
+    public string ProvinceName { get; set; } = "";
+    public string DistrictOrWard { get; set; } = "";
+    public string Address { get; set; } = "";
+    public double Latitude { get; set; }
+    public double Longitude { get; set; }
+    public string Services { get; set; } = "Sales, Service, SpareParts";
+    public string OperatingHours { get; set; } = "08:00 - 18:00";
+    public string Hotline { get; set; } = "";
+    public string Email { get; set; } = "";
+    public double GeoFenceRadiusKm { get; set; } = 15.0;
+    public bool FlagActive { get; set; } = true;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class DealerInquiryLog
+{
+    public int Id { get; set; }
+    public string RequestCode { get; set; } = "";
+    public int DealerId { get; set; }
+    public string DealerCode { get; set; } = "";
+    public string CustomerName { get; set; } = "";
+    public string CustomerPhone { get; set; } = "";
+    public string ProductOrVehicle { get; set; } = "";
+    public string ServiceType { get; set; } = "TestDrive"; // TestDrive | Maintenance | SpareParts
+    public double Latitude { get; set; }
+    public double Longitude { get; set; }
+    public double DistanceKm { get; set; }
+    public string Status { get; set; } = "MATCHED";        // MATCHED | CONTACTED | COMPLETED
+    public string? Note { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

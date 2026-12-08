@@ -228,10 +228,42 @@ tbody tr.subrow td { background: #f8fafc; padding: 10px 16px; }
 .detail-kv-val { font-size: 13.5px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .detail-drawer-foot { background: #fafbfd; border-top: 1px solid var(--border); padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 
-@media (max-width: 960px) {
-  .geo-topbar { padding: 0 12px; gap: 10px; }
+.geo-mobile-toggle {
+  display: none; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.14);
+  color: #fff; cursor: pointer; flex-shrink: 0;
+}
+.mobile-nav-backdrop {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 1190;
+}
+
+@media (max-width: 1024px) {
+  .geo-mobile-toggle { display: inline-flex; }
+  .geo-sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; height: 100vh;
+    width: min(290px, 84vw); min-width: 0; z-index: 1200;
+    transform: translateX(-100%); transition: transform 0.22s ease;
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.25);
+  }
+  .geo-sidebar.mobile-open { transform: translateX(0); }
+}
+
+@media (max-width: 768px) {
+  .geo-shell, .geo-body, .geo-main, .content-body { min-width: 0; max-width: 100%; overflow-x: clip; }
+  .geo-topbar { height: auto; min-height: 54px; padding: 8px 12px; gap: 8px; flex-wrap: wrap; row-gap: 6px; }
   .geo-brand-sub { display: none; }
-  .geo-body { flex-direction: column; }
-  .geo-sidebar, .geo-sidebar.collapsed { width: 100%; min-width: 0; height: auto; position: static; }
-  .content-body { padding: 14px; }
+  .geo-top-tabs { order: 3; flex: 1 1 100%; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .geo-top-btn span:not(.geo-kbd) { display: none; }
+  .geo-subbar { padding: 10px 12px; }
+  .content-body { padding: 12px; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .charts-grid, .split-grid, .form-grid, .detail-kv-grid { grid-template-columns: 1fr; }
+  .table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .modal { width: calc(100vw - 24px); max-width: calc(100vw - 24px); max-height: 90dvh; overflow-y: auto; margin: 12px; }
+  input, select, textarea { font-size: 16px; }
+  .btn { min-height: 38px; }
+}
+@media (max-width: 480px) {
+  .kpi-grid { grid-template-columns: 1fr; }
 }

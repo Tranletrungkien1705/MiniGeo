@@ -1,9 +1,6 @@
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using MiniGeo.Data;
-using QuestPDF.Fluent;
-using QuestPDF.Helpers;
-using QuestPDF.Infrastructure;
 
 namespace MiniGeo.Services;
 
@@ -15,18 +12,13 @@ public interface IGeoExportService
     Task<byte[]> ExportLogisticsMatrixPdfAsync();
     byte[] ExportEstimateQuoteExcel(FreightEstimateResult est);
     byte[] ExportEstimateQuotePdf(FreightEstimateResult est);
+    Task<byte[]> ExportDealersExcelAsync(string? provinceCode = null, string? tier = null);
+    Task<byte[]> ExportDealersPdfAsync(string? provinceCode = null, string? tier = null);
 }
 
 public sealed class GeoExportService(AppDbContext db) : IGeoExportService
 {
-    private static readonly string PdfFont = OperatingSystem.IsLinux() ? "DejaVu Sans" : "Arial";
     private const string TealHex = "#0F766E";
-    private const string BrandHex = "#0369A1";
-
-    static GeoExportService()
-    {
-        QuestPDF.Settings.License = LicenseType.Community;
-    }
 
     public async Task<byte[]> ExportExcelAsync(string? region = null)
     {
@@ -58,7 +50,6 @@ public sealed class GeoExportService(AppDbContext db) : IGeoExportService
 
         using var wb = new XLWorkbook();
 
-        // 1. Tỉnh / Thành phố
         var wsProv = wb.Worksheets.Add("Tỉnh Thành");
         WriteHeader(wsProv, ["STT", "Mã tỉnh", "Tên Tỉnh / Thành phố", "Phân loại", "Vùng miền", "Trung tâm HC", "Mã CQT", "Vùng cước", "Diện tích (km²)", "Dân số", "Số Phường/Xã", "Sáp nhập từ"],
             [6, 10, 24, 22, 12, 20, 14, 12, 16, 16, 14, 34]);
@@ -82,7 +73,6 @@ public sealed class GeoExportService(AppDbContext db) : IGeoExportService
             wsProv.Cell(r, 12).Value = string.IsNullOrWhiteSpace(p.MergedFrom) ? "Giữ nguyên" : p.MergedFrom;
         }
 
-        // 2. Phường / Xã / Đặc khu
         var wsWard = wb.Worksheets.Add("Phường Xã");
         WriteHeader(wsWard, ["STT", "Mã ĐV", "Tên Phường / Xã / Đặc khu", "Phân loại", "Mã tỉnh", "Tỉnh / Thành phố", "Quận / Huyện cũ", "Sáp nhập từ", "Phân hạng / ODA"],
             [6, 12, 28, 16, 10, 22, 24, 30, 18]);
@@ -101,7 +91,6 @@ public sealed class GeoExportService(AppDbContext db) : IGeoExportService
             wsWard.Cell(r, 9).Value = w.IsRemoteOda ? $"{w.GeographyTier ?? "ODA"} (ODA)" : (w.GeographyTier ?? "Đô thị");
         }
 
-        // 3. Vùng phục vụ & Ánh xạ Tỉnh cũ
         var wsReg = wb.Worksheets.Add("Vùng phục vụ");
         WriteHeader(wsReg, ["STT", "Vùng phục vụ", "Mã tỉnh mới", "Tên Tỉnh / TP mới", "Trung tâm phục vụ", "Mã tỉnh cũ", "Tên Tỉnh cũ (trước 2025)", "Ghi chú sáp nhập"],
             [6, 14, 12, 24, 22, 12, 24, 30]);
@@ -145,178 +134,71 @@ public sealed class GeoExportService(AppDbContext db) : IGeoExportService
         var cityCount = provinces.Count(p => p.Kind.Contains("Thành phố"));
 
         var regionSummaries = new[] { "Bắc", "Trung", "Nam" }
-            .Select(reg => new
-            {
-                Region = reg,
-                Provs = provinces.Where(p => p.Region == reg).ToList()
-            })
+            .Select(reg => new { Region = reg, Provs = provinces.Where(p => p.Region == reg).ToList() })
             .Where(x => x.Provs.Count > 0)
             .ToList();
 
-        var doc = Document.Create(container =>
-        {
-            container.Page(page =>
+        using var pdf = new LowMemPdfWriter(
+            "MINIGEO · DANH MỤC ĐỊA GIỚI HÀNH CHÍNH VIỆT NAM 2025",
+            "BÁO CÁO ĐỊA GIỚI HÀNH CHÍNH & VÙNG PHỤC VỤ",
+            string.IsNullOrWhiteSpace(region) ? "Phạm vi: Toàn quốc (34 ĐVHC 2 cấp)" : $"Phạm vi: Miền {region}",
+            $"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}",
+            "MiniGeo · Danh mục Hành chính 2 cấp VN 2025 (Managed PdfSharpCore)",
+            landscape: false,
+            useTealAccent: true);
+
+        pdf.AddKpiRow(
+        [
+            ("ĐVHC Cấp tỉnh", $"{provinces.Count}", $"TP TW: {cityCount}"),
+            ("Phường / Xã / Đặc khu", $"{totalWards:N0}", "Đơn vị cơ sở"),
+            ("Tỉnh cũ ánh xạ", $"{totalOld}", "Chuẩn hóa trước 2025"),
+            ("Vùng phục vụ", $"{regionSummaries.Count}", "Bắc · Trung · Nam")
+        ]);
+
+        pdf.AddSectionHeading("1. Tổng hợp theo Vùng phục vụ");
+        pdf.AddTable(
+            ["Vùng phục vụ", "Số Tỉnh/TP", "Phường/Xã", "Diện tích (km²)", "Dân số ước tính"],
+            [1.4, 0.9, 1.0, 1.2, 1.3],
+            regionSummaries.Select(rs => (IReadOnlyList<string>)new[]
             {
-                page.Size(PageSizes.A4);
-                page.Margin(24);
-                page.DefaultTextStyle(x => x.FontFamily(PdfFont).FontSize(8.8f).FontColor("#0F172A"));
+                $"Miền {rs.Region}",
+                rs.Provs.Count.ToString(),
+                rs.Provs.Sum(p => p.Wards.Count).ToString("N0"),
+                rs.Provs.Sum(p => p.AreaKm2 ?? 0).ToString("N0"),
+                rs.Provs.Sum(p => p.Population ?? 0).ToString("N0")
+            }).ToList());
 
-                page.Header().Column(col =>
+        pdf.AddSectionHeading($"2. Danh mục Tỉnh / Thành phố ({provinces.Count} đơn vị)");
+        pdf.AddTable(
+            ["Mã", "Tỉnh / Thành phố", "Loại", "Vùng", "Trung tâm HC", "Diện tích", "Sáp nhập từ"],
+            [0.6, 1.6, 1.2, 0.7, 1.3, 0.9, 1.8],
+            provinces.Select(p => (IReadOnlyList<string>)new[]
+            {
+                p.Code, p.Name, p.Kind, p.Region, p.AdminCenter ?? "—",
+                p.AreaKm2?.ToString("N0") ?? "—",
+                string.IsNullOrWhiteSpace(p.MergedFrom) ? "Giữ nguyên" : p.MergedFrom
+            }).ToList());
+
+        var sampleWards = provinces
+            .SelectMany(p => p.Wards.Select(w => (Province: p, Ward: w)))
+            .OrderBy(x => x.Province.Code)
+            .ThenBy(x => x.Ward.Name)
+            .Take(80)
+            .ToList();
+
+        if (sampleWards.Count > 0)
+        {
+            pdf.AddSectionHeading($"3. Danh mục Phường / Xã / Hub Phục vụ ({sampleWards.Count} đơn vị)");
+            pdf.AddTable(
+                ["Mã ĐV", "Phường / Xã / Đặc khu", "Loại", "Tỉnh / TP", "Quận/Huyện cũ"],
+                [0.8, 1.7, 0.9, 1.3, 1.5],
+                sampleWards.Select(x => (IReadOnlyList<string>)new[]
                 {
-                    col.Item().Row(row =>
-                    {
-                        row.RelativeItem().Column(c =>
-                        {
-                            c.Item().Text("MINIGEO · DANH MỤC ĐỊA GIỚI HÀNH CHÍNH VIỆT NAM 2025").Bold().FontSize(9.5f).FontColor(TealHex);
-                            c.Item().Text("BÁO CÁO ĐỊA GIỚI HÀNH CHÍNH & VÙNG PHỤC VỤ").Bold().FontSize(14.5f);
-                        });
-                        row.ConstantItem(150).AlignRight().Column(c =>
-                        {
-                            c.Item().Text($"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(8).FontColor(Colors.Grey.Darken1);
-                            c.Item().Text(string.IsNullOrWhiteSpace(region) ? "Phạm vi: Toàn quốc" : $"Phạm vi: Miền {region}").FontSize(8).FontColor(Colors.Grey.Darken1);
-                        });
-                    });
-                    col.Item().PaddingTop(6).LineHorizontal(1.5f).LineColor(TealHex);
-                });
+                    x.Ward.Code, x.Ward.Name, x.Ward.Kind, x.Province.Name, x.Ward.OldDistrict ?? "—"
+                }).ToList());
+        }
 
-                page.Content().PaddingVertical(10).Column(col =>
-                {
-                    col.Spacing(12);
-
-                    col.Item().Row(row =>
-                    {
-                        row.Spacing(8);
-                        KpiBox(row.RelativeItem(), "ĐVHC Cấp tỉnh", $"{provinces.Count}", $"TP TW: {cityCount}");
-                        KpiBox(row.RelativeItem(), "Phường / Xã / Đặc khu", $"{totalWards:N0}", "Đơn vị cơ sở");
-                        KpiBox(row.RelativeItem(), "Tỉnh cũ ánh xạ", $"{totalOld}", "Chuẩn hóa trước 2025");
-                        KpiBox(row.RelativeItem(), "Vùng phục vụ", $"{regionSummaries.Count}", "Bắc · Trung · Nam");
-                    });
-
-                    col.Item().Text("1. Tổng hợp theo Vùng phục vụ").Bold().FontSize(10.5f).FontColor(TealHex);
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(c =>
-                        {
-                            c.RelativeColumn(1.2f);
-                            c.ConstantColumn(70);
-                            c.ConstantColumn(80);
-                            c.ConstantColumn(95);
-                            c.ConstantColumn(95);
-                        });
-                        table.Header(h =>
-                        {
-                            PdfHeaderCell(h, "Vùng phục vụ");
-                            PdfHeaderCell(h, "Số Tỉnh/TP", true);
-                            PdfHeaderCell(h, "Phường/Xã", true);
-                            PdfHeaderCell(h, "Diện tích (km²)", true);
-                            PdfHeaderCell(h, "Dân số ước tính", true);
-                        });
-                        for (int i = 0; i < regionSummaries.Count; i++)
-                        {
-                            var rs = regionSummaries[i];
-                            var bg = i % 2 == 1 ? "#F8FAFC" : "#FFFFFF";
-                            PdfBodyCell(table, $"Miền {rs.Region}", bg, false, true);
-                            PdfBodyCell(table, rs.Provs.Count.ToString(), bg, true);
-                            PdfBodyCell(table, rs.Provs.Sum(p => p.Wards.Count).ToString("N0"), bg, true);
-                            PdfBodyCell(table, rs.Provs.Sum(p => p.AreaKm2 ?? 0).ToString("N0"), bg, true);
-                            PdfBodyCell(table, rs.Provs.Sum(p => p.Population ?? 0).ToString("N0"), bg, true);
-                        }
-                    });
-
-                    col.Item().Text($"2. Danh mục Tỉnh / Thành phố ({provinces.Count} đơn vị)").Bold().FontSize(10.5f).FontColor(TealHex);
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(c =>
-                        {
-                            c.ConstantColumn(36);
-                            c.RelativeColumn(1.5f);
-                            c.RelativeColumn(1.2f);
-                            c.ConstantColumn(44);
-                            c.RelativeColumn(1.2f);
-                            c.ConstantColumn(62);
-                            c.RelativeColumn(1.8f);
-                        });
-                        table.Header(h =>
-                        {
-                            PdfHeaderCell(h, "Mã");
-                            PdfHeaderCell(h, "Tỉnh / Thành phố");
-                            PdfHeaderCell(h, "Loại");
-                            PdfHeaderCell(h, "Vùng");
-                            PdfHeaderCell(h, "Trung tâm HC");
-                            PdfHeaderCell(h, "Diện tích", true);
-                            PdfHeaderCell(h, "Sáp nhập từ");
-                        });
-                        for (int i = 0; i < provinces.Count; i++)
-                        {
-                            var p = provinces[i];
-                            var bg = i % 2 == 1 ? "#F8FAFC" : "#FFFFFF";
-                            PdfBodyCell(table, p.Code, bg);
-                            PdfBodyCell(table, p.Name, bg, false, true);
-                            PdfBodyCell(table, p.Kind, bg);
-                            PdfBodyCell(table, p.Region, bg);
-                            PdfBodyCell(table, p.AdminCenter ?? "—", bg);
-                            PdfBodyCell(table, p.AreaKm2?.ToString("N0") ?? "—", bg, true);
-                            PdfBodyCell(table, string.IsNullOrWhiteSpace(p.MergedFrom) ? "Giữ nguyên" : p.MergedFrom, bg);
-                        }
-                    });
-
-                    var sampleWards = provinces
-                        .SelectMany(p => p.Wards.Select(w => (Province: p, Ward: w)))
-                        .OrderBy(x => x.Province.Code)
-                        .ThenBy(x => x.Ward.Name)
-                        .Take(100)
-                        .ToList();
-
-                    if (sampleWards.Count > 0)
-                    {
-                        col.Item().Text($"3. Danh mục Phường / Xã / Hub Phục vụ ({sampleWards.Count} đơn vị)").Bold().FontSize(10.5f).FontColor(TealHex);
-                        col.Item().Table(table =>
-                        {
-                            table.ColumnsDefinition(c =>
-                            {
-                                c.ConstantColumn(52);
-                                c.RelativeColumn(1.6f);
-                                c.ConstantColumn(60);
-                                c.RelativeColumn(1.3f);
-                                c.RelativeColumn(1.5f);
-                            });
-                            table.Header(h =>
-                            {
-                                PdfHeaderCell(h, "Mã ĐV");
-                                PdfHeaderCell(h, "Phường / Xã / Đặc khu");
-                                PdfHeaderCell(h, "Loại");
-                                PdfHeaderCell(h, "Tỉnh / TP");
-                                PdfHeaderCell(h, "Quận/Huyện cũ");
-                            });
-                            for (int i = 0; i < sampleWards.Count; i++)
-                            {
-                                var (p, w) = sampleWards[i];
-                                var bg = i % 2 == 1 ? "#F8FAFC" : "#FFFFFF";
-                                PdfBodyCell(table, w.Code, bg);
-                                PdfBodyCell(table, w.Name, bg);
-                                PdfBodyCell(table, w.Kind, bg);
-                                PdfBodyCell(table, p.Name, bg);
-                                PdfBodyCell(table, w.OldDistrict ?? "—", bg);
-                            }
-                        });
-                    }
-                });
-
-                page.Footer().Row(row =>
-                {
-                    row.RelativeItem().Text("MiniGeo · Danh mục Hành chính 2 cấp VN 2025").FontSize(8).FontColor(Colors.Grey.Darken1);
-                    row.RelativeItem().AlignRight().Text(x =>
-                    {
-                        x.Span("Trang ").FontSize(8);
-                        x.CurrentPageNumber().FontSize(8);
-                        x.Span(" / ").FontSize(8);
-                        x.TotalPages().FontSize(8);
-                    });
-                });
-            });
-        });
-
-        return doc.GeneratePdf();
+        return pdf.Finish();
     }
 
     public async Task<byte[]> ExportLogisticsMatrixExcelAsync()
@@ -414,171 +296,54 @@ public sealed class GeoExportService(AppDbContext db) : IGeoExportService
             .OrderBy(m => m.OriginProvinceCode).ThenBy(m => m.DestProvinceCode).ThenBy(m => m.ServiceLevel)
             .Take(50).ToListAsync();
 
-        var doc = Document.Create(container =>
-        {
-            container.Page(page =>
+        using var pdf = new LowMemPdfWriter(
+            "MINIGEO · HẠ TẦNG LOGISTICS & BIỂU CƯỚC VẬN TẢI 2025",
+            "MA TRẬN CỬA KHẨU, PHÂN VÙNG CƯỚC & LEAD-TIME SLA",
+            "Chuẩn ĐVHC 2 cấp VN 2025 · Tự động định tuyến dự phòng",
+            $"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}",
+            "MiniGeo · Hạ tầng Logistics & Phân vùng Giá cước VN 2025 (Managed PdfSharpCore)",
+            landscape: false);
+
+        pdf.AddKpiRow(
+        [
+            ("Cửa khẩu / Cảng / Hub", $"{gates.Count}", $"Tắc/Chờ: {gates.Count(g => g.OperationalState != "NormalOpen")}"),
+            ("Phân vùng Giá cước", $"{zones.Count}", "Hệ số DIM 5000 / 6000"),
+            ("Tuyến Lead-Time SLA", $"{matrices.Count}", "Standard · Express · Cold")
+        ]);
+
+        pdf.AddSectionHeading("1. Cửa khẩu Biên giới, Cảng biển & Kho Hub");
+        pdf.AddTable(
+            ["Mã", "Tên Cửa khẩu / Cảng / Hub", "Loại hình", "Tỉnh/TP", "TB / Trễ", "Phí HQ", "Trạng thái"],
+            [0.7, 2.0, 1.0, 1.1, 0.9, 0.9, 1.0],
+            gates.Select(g => (IReadOnlyList<string>)new[]
             {
-                page.Size(PageSizes.A4);
-                page.Margin(22);
-                page.DefaultTextStyle(x => x.FontFamily(PdfFont).FontSize(8.4f).FontColor("#0F172A"));
+                g.Code, g.Name, g.GateType, provNames.GetValueOrDefault(g.ProvinceCode, g.ProvinceCode),
+                $"{g.AvgClearanceHours:0.#}h / +{g.CongestionDelayHours:0.#}h", $"{g.ClearanceFeeVnd:N0}", g.OperationalState
+            }).ToList());
 
-                page.Header().Column(col =>
-                {
-                    col.Item().Row(row =>
-                    {
-                        row.RelativeItem().Column(c =>
-                        {
-                            c.Item().Text("MINIGEO · HẠ TẦNG LOGISTICS & BIỂU CƯỚC VẬN TẢI 2025").Bold().FontSize(9.5f).FontColor(BrandHex);
-                            c.Item().Text("MA TRẬN CỬA KHẨU, PHÂN VÙNG CƯỚC & LEAD-TIME SLA").Bold().FontSize(14f);
-                        });
-                        row.ConstantItem(150).AlignRight().Column(c =>
-                        {
-                            c.Item().Text($"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(8).FontColor(Colors.Grey.Darken1);
-                            c.Item().Text("Chuẩn ĐVHC 2 cấp VN 2025").FontSize(8).FontColor(Colors.Grey.Darken1);
-                        });
-                    });
-                    col.Item().PaddingTop(6).LineHorizontal(1.5f).LineColor(BrandHex);
-                });
+        pdf.AddSectionHeading("2. Phân vùng Giá cước (Freight Rate Zones)");
+        pdf.AddTable(
+            ["Mã Zone", "Tên Vùng cước", "DIM", "Cơ bản (đ)", "Vượt kg", "BAF%", "ODA (đ)"],
+            [0.8, 2.0, 0.6, 0.9, 0.9, 0.6, 0.9],
+            zones.Select(z => (IReadOnlyList<string>)new[]
+            {
+                z.ZoneCode, z.Name, z.VolumetricDivisor.ToString(), $"{z.BaseRateVnd:N0}",
+                $"{z.PerExtraKgVnd:N0}", $"{z.FuelSurchargePct:0.#}%", $"{z.OdaSurchargeVnd:N0}"
+            }).ToList());
 
-                page.Content().PaddingVertical(10).Column(col =>
-                {
-                    col.Spacing(10);
+        pdf.AddSectionHeading("3. Ma trận Lead-Time & Cut-Off SLA");
+        pdf.AddTable(
+            ["Tỉnh đi", "Tỉnh đến", "Dịch vụ", "Cửa khẩu", "Cự ly", "CutOff", "SLA"],
+            [1.2, 1.2, 0.8, 0.8, 0.8, 0.7, 1.0],
+            matrices.Select(m => (IReadOnlyList<string>)new[]
+            {
+                provNames.GetValueOrDefault(m.OriginProvinceCode, m.OriginProvinceCode),
+                provNames.GetValueOrDefault(m.DestProvinceCode, m.DestProvinceCode),
+                m.ServiceLevel, m.BorderGateCode ?? "Nội địa", $"{m.RoadDistanceKm:N0} km",
+                m.CutOffTime, $"{m.MinHours:0.#}-{m.MaxHours:0.#}h ({m.PromisedDays}d)"
+            }).ToList());
 
-                    col.Item().Row(row =>
-                    {
-                        row.Spacing(8);
-                        KpiBox(row.RelativeItem(), "Cửa khẩu / Cảng / Hub", $"{gates.Count}", $"Tắc/Chờ: {gates.Count(g => g.OperationalState != "NormalOpen")}");
-                        KpiBox(row.RelativeItem(), "Phân vùng Giá cước", $"{zones.Count}", "Hệ số DIM 5000 / 6000");
-                        KpiBox(row.RelativeItem(), "Tuyến Lead-Time SLA", $"{matrices.Count}", "Standard · Express · Cold");
-                    });
-
-                    col.Item().Text("1. Cửa khẩu Biên giới, Cảng biển & Kho Hub").Bold().FontSize(10.2f).FontColor(BrandHex);
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(c =>
-                        {
-                            c.ConstantColumn(48);
-                            c.RelativeColumn(1.8f);
-                            c.ConstantColumn(72);
-                            c.RelativeColumn(1.0f);
-                            c.ConstantColumn(55);
-                            c.ConstantColumn(62);
-                            c.ConstantColumn(68);
-                        });
-                        table.Header(h =>
-                        {
-                            PdfHeaderCell(h, "Mã");
-                            PdfHeaderCell(h, "Tên Cửa khẩu / Cảng / Hub");
-                            PdfHeaderCell(h, "Loại hình");
-                            PdfHeaderCell(h, "Tỉnh/TP");
-                            PdfHeaderCell(h, "TB / Trễ", true);
-                            PdfHeaderCell(h, "Phí HQ", true);
-                            PdfHeaderCell(h, "Trạng thái");
-                        });
-                        for (int i = 0; i < gates.Count; i++)
-                        {
-                            var g = gates[i];
-                            var bg = i % 2 == 1 ? "#F8FAFC" : "#FFFFFF";
-                            PdfBodyCell(table, g.Code, bg, false, true);
-                            PdfBodyCell(table, g.Name, bg);
-                            PdfBodyCell(table, g.GateType, bg);
-                            PdfBodyCell(table, provNames.GetValueOrDefault(g.ProvinceCode, g.ProvinceCode), bg);
-                            PdfBodyCell(table, $"{g.AvgClearanceHours:0.#}h / +{g.CongestionDelayHours:0.#}h", bg, true);
-                            PdfBodyCell(table, $"{g.ClearanceFeeVnd:N0}", bg, true);
-                            PdfBodyCell(table, g.OperationalState, bg);
-                        }
-                    });
-
-                    col.Item().Text("2. Phân vùng Giá cước (Freight Rate Zones)").Bold().FontSize(10.2f).FontColor(BrandHex);
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(c =>
-                        {
-                            c.ConstantColumn(54);
-                            c.RelativeColumn(1.8f);
-                            c.ConstantColumn(38);
-                            c.ConstantColumn(62);
-                            c.ConstantColumn(56);
-                            c.ConstantColumn(38);
-                            c.ConstantColumn(54);
-                        });
-                        table.Header(h =>
-                        {
-                            PdfHeaderCell(h, "Mã Zone");
-                            PdfHeaderCell(h, "Tên Vùng cước");
-                            PdfHeaderCell(h, "DIM", true);
-                            PdfHeaderCell(h, "Cơ bản (đ)", true);
-                            PdfHeaderCell(h, "Vượt kg", true);
-                            PdfHeaderCell(h, "BAF%", true);
-                            PdfHeaderCell(h, "ODA (đ)", true);
-                        });
-                        for (int i = 0; i < zones.Count; i++)
-                        {
-                            var z = zones[i];
-                            var bg = i % 2 == 1 ? "#F8FAFC" : "#FFFFFF";
-                            PdfBodyCell(table, z.ZoneCode, bg, false, true);
-                            PdfBodyCell(table, z.Name, bg);
-                            PdfBodyCell(table, z.VolumetricDivisor.ToString(), bg, true);
-                            PdfBodyCell(table, $"{z.BaseRateVnd:N0}", bg, true);
-                            PdfBodyCell(table, $"{z.PerExtraKgVnd:N0}", bg, true);
-                            PdfBodyCell(table, $"{z.FuelSurchargePct:0.#}%", bg, true);
-                            PdfBodyCell(table, $"{z.OdaSurchargeVnd:N0}", bg, true);
-                        }
-                    });
-
-                    col.Item().Text("3. Ma trận Lead-Time & Cut-Off SLA").Bold().FontSize(10.2f).FontColor(BrandHex);
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(c =>
-                        {
-                            c.RelativeColumn(1.2f);
-                            c.RelativeColumn(1.2f);
-                            c.ConstantColumn(52);
-                            c.ConstantColumn(48);
-                            c.ConstantColumn(52);
-                            c.ConstantColumn(44);
-                            c.ConstantColumn(60);
-                        });
-                        table.Header(h =>
-                        {
-                            PdfHeaderCell(h, "Tỉnh đi");
-                            PdfHeaderCell(h, "Tỉnh đến");
-                            PdfHeaderCell(h, "Dịch vụ");
-                            PdfHeaderCell(h, "Cửa khẩu");
-                            PdfHeaderCell(h, "Cự ly", true);
-                            PdfHeaderCell(h, "CutOff");
-                            PdfHeaderCell(h, "SLA", true);
-                        });
-                        for (int i = 0; i < matrices.Count; i++)
-                        {
-                            var m = matrices[i];
-                            var bg = i % 2 == 1 ? "#F8FAFC" : "#FFFFFF";
-                            PdfBodyCell(table, provNames.GetValueOrDefault(m.OriginProvinceCode, m.OriginProvinceCode), bg);
-                            PdfBodyCell(table, provNames.GetValueOrDefault(m.DestProvinceCode, m.DestProvinceCode), bg);
-                            PdfBodyCell(table, m.ServiceLevel, bg);
-                            PdfBodyCell(table, m.BorderGateCode ?? "Nội địa", bg);
-                            PdfBodyCell(table, $"{m.RoadDistanceKm:N0} km", bg, true);
-                            PdfBodyCell(table, m.CutOffTime, bg);
-                            PdfBodyCell(table, $"{m.MinHours:0.#}-{m.MaxHours:0.#}h ({m.PromisedDays}d)", bg, true);
-                        }
-                    });
-                });
-
-                page.Footer().Row(row =>
-                {
-                    row.RelativeItem().Text("MiniGeo · Hạ tầng Logistics & Phân vùng Giá cước VN 2025").FontSize(8).FontColor(Colors.Grey.Darken1);
-                    row.RelativeItem().AlignRight().Text(x =>
-                    {
-                        x.Span("Trang ").FontSize(8);
-                        x.CurrentPageNumber().FontSize(8);
-                        x.Span(" / ").FontSize(8);
-                        x.TotalPages().FontSize(8);
-                    });
-                });
-            });
-        });
-
-        return doc.GeneratePdf();
+        return pdf.Finish();
     }
 
     public byte[] ExportEstimateQuoteExcel(FreightEstimateResult est)
@@ -636,122 +401,146 @@ public sealed class GeoExportService(AppDbContext db) : IGeoExportService
 
     public byte[] ExportEstimateQuotePdf(FreightEstimateResult est)
     {
-        var doc = Document.Create(container =>
+        using var pdf = new LowMemPdfWriter(
+            "MINIGEO · BÁO GIÁ CƯỚC & LEAD-TIME LOGISTICS 2025",
+            "PHIẾU DỰ TOÁN CHI PHÍ VẬN CHUYỂN & CAM KẾT SLA",
+            $"Zone: {est.ZoneCode} · Dịch vụ: {est.ServiceLevel}",
+            $"Ngày lập: {DateTime.Now:dd/MM/yyyy HH:mm}",
+            "MiniGeo · Báo giá tự động từ DB Biểu cước & Lead-Time VN 2025 (Managed PdfSharpCore)",
+            landscape: false);
+
+        pdf.AddKpiRow(
+        [
+            ("Tổng cước dự kiến", $"{est.TotalFreightVnd:N0} đ", $"{est.ZoneCode} ({est.ServiceLevel})"),
+            ("Trọng lượng tính cước", $"{est.ChargeableKg:0.##} kg", $"Thực {est.ActualWeightKg:0.##} / DIM {est.VolumetricKg:0.##}"),
+            ("Lead-Time thực tế", $"{est.EffectiveLeadTimeHours:0.#} giờ", $"Cự ly {est.RoadDistanceKm:N0} km"),
+            ("Cam kết giao", $"D+{est.PromisedDeliveryDays} ngày", $"Cut-Off {est.CutOffTime}")
+        ]);
+
+        pdf.AddSectionHeading("1. Thông tin Hành trình & Cửa khẩu");
+        pdf.AddKeyValueGrid(
+        [
+            ("Điểm xuất phát", $"{est.OriginProvinceCode} — {est.OriginProvinceName}"),
+            ("Điểm đích", $"{est.DestProvinceCode} — {est.DestProvinceName}" + (est.DestWardName != null ? $" ({est.DestWardName})" : "")),
+            ("Cửa khẩu / Cảng / Hub", est.BorderGateCode != null ? $"{est.BorderGateCode} — {est.BorderGateName} [{est.BorderGateState}]" : "Vận chuyển nội địa trực tiếp"),
+            ("Phân vùng giá cước", $"{est.ZoneCode} — {est.ZoneName} (DIM /{est.VolumetricDivisor})")
+        ]);
+
+        pdf.AddSectionHeading("2. Chi tiết Bóc tách Cước phí (VNĐ)");
+        var rows = new List<IReadOnlyList<string>>
         {
-            container.Page(page =>
+            new[] { "Cước cơ bản (BaseFee)", "Nấc đầu theo Zone & Dịch vụ", $"{est.BaseFee:N0} đ" },
+            new[] { "Cước vượt cân (ExtraKgFee)", $"Trọng lượng tính cước {est.ChargeableKg:0.##} kg", $"{est.ExtraKgFee:N0} đ" },
+            new[] { "Phụ phí nhiên liệu (BAF)", "Phụ phí xăng dầu đường bộ/biển", $"{est.BafSurcharge:N0} đ" },
+            new[] { "Phụ phí vùng sâu / Hải đảo (ODA)", "Áp dụng tuyến vùng xa / đặc khu", $"{est.OdaSurcharge:N0} đ" },
+            new[] { "Phí thông quan cửa khẩu / Cảng", est.BorderGateName ?? "Không áp dụng", $"{est.BorderClearanceFee:N0} đ" },
+            new[] { "Phí thu hộ COD", "Tính theo tỷ lệ COD Zone", $"{est.CodFee:N0} đ" },
+            new[] { "TỔNG CƯỚC DỰ KIẾN", $"Cam kết giao D+{est.PromisedDeliveryDays} ngày ({est.EffectiveLeadTimeHours:0.#}h)", $"{est.TotalFreightVnd:N0} đ" }
+        };
+        pdf.AddTable(["Khoản mục", "Diễn giải", "Thành tiền (VNĐ)"], [1.8, 2.2, 1.2], rows);
+
+        if (est.Warnings.Count > 0)
+        {
+            pdf.AddSectionHeading("3. Cảnh báo Vận hành & Tuyến dự phòng");
+            pdf.AddWarningBoxes(est.Warnings);
+        }
+
+        return pdf.Finish();
+    }
+
+    public async Task<byte[]> ExportDealersExcelAsync(string? provinceCode = null, string? tier = null)
+    {
+        var list = (await db.DealerLocations.AsNoTracking().OrderBy(d => d.Code).ToListAsync())
+            .Where(d =>
+                (string.IsNullOrWhiteSpace(provinceCode) || d.ProvinceCode.Equals(provinceCode.Trim(), StringComparison.OrdinalIgnoreCase)) &&
+                (string.IsNullOrWhiteSpace(tier) || d.DealerTier.Equals(tier.Trim(), StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+        var inquiries = await db.DealerInquiryLogs.AsNoTracking().OrderByDescending(i => i.Id).Take(200).ToListAsync();
+
+        using var wb = new XLWorkbook();
+        var wsD = wb.Worksheets.Add("DaiLy_3S_ToanQuoc");
+        WriteHeader(wsD,
+            ["STT", "Mã ĐL", "Tên Đại lý", "Hạng", "Hãng", "Tỉnh/TP", "Địa chỉ", "Lat", "Lng", "Bán kính (km)", "Dịch vụ", "Giờ mở cửa", "Hotline"],
+            [6, 12, 34, 12, 12, 18, 38, 11, 11, 13, 28, 16, 15]);
+        for (int i = 0; i < list.Count; i++)
+        {
+            var d = list[i];
+            var r = i + 2;
+            wsD.Cell(r, 1).Value = i + 1;
+            wsD.Cell(r, 2).Value = d.Code;
+            wsD.Cell(r, 3).Value = d.Name;
+            wsD.Cell(r, 4).Value = d.DealerTier;
+            wsD.Cell(r, 5).Value = d.Brand;
+            wsD.Cell(r, 6).Value = $"{d.ProvinceCode} — {d.ProvinceName}";
+            wsD.Cell(r, 7).Value = d.Address;
+            wsD.Cell(r, 8).Value = d.Latitude;
+            wsD.Cell(r, 9).Value = d.Longitude;
+            wsD.Cell(r, 10).Value = d.GeoFenceRadiusKm;
+            wsD.Cell(r, 11).Value = d.Services;
+            wsD.Cell(r, 12).Value = d.OperatingHours;
+            wsD.Cell(r, 13).Value = d.Hotline;
+        }
+
+        var wsI = wb.Worksheets.Add("YeuCau_KhachHang");
+        WriteHeader(wsI, ["STT", "Mã YC", "Mã ĐL", "Khách hàng", "SĐT", "Dòng xe", "Dịch vụ", "Khoảng cách (km)", "Trạng thái"],
+            [6, 18, 12, 24, 15, 26, 14, 16, 14]);
+        for (int i = 0; i < inquiries.Count; i++)
+        {
+            var q = inquiries[i];
+            var r = i + 2;
+            wsI.Cell(r, 1).Value = i + 1;
+            wsI.Cell(r, 2).Value = q.RequestCode;
+            wsI.Cell(r, 3).Value = q.DealerCode;
+            wsI.Cell(r, 4).Value = q.CustomerName;
+            wsI.Cell(r, 5).Value = q.CustomerPhone;
+            wsI.Cell(r, 6).Value = q.ProductOrVehicle;
+            wsI.Cell(r, 7).Value = q.ServiceType;
+            wsI.Cell(r, 8).Value = q.DistanceKm;
+            wsI.Cell(r, 9).Value = q.Status;
+        }
+
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    public async Task<byte[]> ExportDealersPdfAsync(string? provinceCode = null, string? tier = null)
+    {
+        var list = (await db.DealerLocations.AsNoTracking().OrderBy(d => d.Code).ToListAsync())
+            .Where(d =>
+                (string.IsNullOrWhiteSpace(provinceCode) || d.ProvinceCode.Equals(provinceCode.Trim(), StringComparison.OrdinalIgnoreCase)) &&
+                (string.IsNullOrWhiteSpace(tier) || d.DealerTier.Equals(tier.Trim(), StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+        using var pdf = new LowMemPdfWriter(
+            "MINIGEO DEALER LOCATOR · MẠNG LƯỚI ĐẠI LÝ & GEO-FENCING TOÀN QUỐC",
+            "DANH BẠ ĐẠI LÝ 3S / 1S / TRẠM DỊCH VỤ & TỌA ĐỘ HAVERSINE",
+            $"Tổng đại lý: {list.Count} · 3S: {list.Count(d => d.DealerTier == "3S")} · 1S/Service: {list.Count(d => d.DealerTier != "3S")}",
+            $"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}",
+            "MiniGeo Dealer Locator & Geo-Fencing Hub · Managed PdfSharpCore",
+            landscape: true);
+
+        pdf.AddKpiRow(
+        [
+            ("Tổng Đại lý toàn quốc", list.Count.ToString(), "Bắc · Trung · Nam"),
+            ("Chuẩn Hyundai 3S", list.Count(d => d.DealerTier == "3S").ToString(), "Sales · Service · SpareParts"),
+            ("1S & Service Center", list.Count(d => d.DealerTier != "3S").ToString(), "Showroom & Bảo hành"),
+            ("Bán kính Geo-Fence TB", $"{(list.Count > 0 ? list.Average(d => d.GeoFenceRadiusKm) : 0):0.#} km", "Phủ 63→34 Tỉnh/TP")
+        ]);
+
+        pdf.AddSectionHeading($"DANH SÁCH ĐẠI LÝ ({list.Count} ĐIỂM)");
+        pdf.AddTable(
+            ["Mã ĐL", "Tên Đại lý", "Hạng", "Tỉnh/TP", "Địa chỉ", "Tọa độ GPS", "GeoFence", "Hotline"],
+            [1.0, 2.0, 0.7, 1.1, 2.3, 1.3, 0.8, 1.1],
+            list.Select(d => (IReadOnlyList<string>)new[]
             {
-                page.Size(PageSizes.A4);
-                page.Margin(24);
-                page.DefaultTextStyle(x => x.FontFamily(PdfFont).FontSize(9f).FontColor("#0F172A"));
+                d.Code, d.Name, d.DealerTier, d.ProvinceName, d.Address,
+                $"{d.Latitude:0.###}, {d.Longitude:0.###}", $"{d.GeoFenceRadiusKm:0.#} km", d.Hotline
+            }).ToList(),
+            "Chưa có đại lý nào.");
 
-                page.Header().Column(col =>
-                {
-                    col.Item().Row(row =>
-                    {
-                        row.RelativeItem().Column(c =>
-                        {
-                            c.Item().Text("MINIGEO · BÁO GIÁ CƯỚC & LEAD-TIME LOGISTICS 2025").Bold().FontSize(9.5f).FontColor(BrandHex);
-                            c.Item().Text("PHIẾU DỰ TOÁN CHI PHÍ VẬN CHUYỂN & CAM KẾT SLA").Bold().FontSize(14f);
-                        });
-                        row.ConstantItem(155).AlignRight().Column(c =>
-                        {
-                            c.Item().Text($"Ngày lập: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(8).FontColor(Colors.Grey.Darken1);
-                            c.Item().Text($"Zone: {est.ZoneCode} · {est.ServiceLevel}").FontSize(8).FontColor(Colors.Grey.Darken1);
-                        });
-                    });
-                    col.Item().PaddingTop(6).LineHorizontal(1.5f).LineColor(BrandHex);
-                });
-
-                page.Content().PaddingVertical(12).Column(col =>
-                {
-                    col.Spacing(12);
-
-                    col.Item().Row(row =>
-                    {
-                        row.Spacing(8);
-                        KpiBox(row.RelativeItem(), "Tổng cước dự kiến", $"{est.TotalFreightVnd:N0} đ", $"{est.ZoneCode} ({est.ServiceLevel})");
-                        KpiBox(row.RelativeItem(), "Trọng lượng tính cước", $"{est.ChargeableKg:0.##} kg", $"Thực {est.ActualWeightKg:0.##} / DIM {est.VolumetricKg:0.##}");
-                        KpiBox(row.RelativeItem(), "Lead-Time thực tế", $"{est.EffectiveLeadTimeHours:0.#} giờ", $"Cự ly {est.RoadDistanceKm:N0} km");
-                        KpiBox(row.RelativeItem(), "Cam kết giao", $"D+{est.PromisedDeliveryDays} ngày", $"Cut-Off {est.CutOffTime}");
-                    });
-
-                    col.Item().Text("1. Thông tin Hành trình & Cửa khẩu").Bold().FontSize(10.5f).FontColor(BrandHex);
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(c =>
-                        {
-                            c.RelativeColumn(1.2f);
-                            c.RelativeColumn(2.4f);
-                        });
-                        PdfBodyCell(table, "Điểm xuất phát", "#F8FAFC", false, true);
-                        PdfBodyCell(table, $"{est.OriginProvinceCode} — {est.OriginProvinceName}", "#FFFFFF");
-                        PdfBodyCell(table, "Điểm đích", "#F8FAFC", false, true);
-                        PdfBodyCell(table, $"{est.DestProvinceCode} — {est.DestProvinceName}" + (est.DestWardName != null ? $" ({est.DestWardName})" : ""), "#FFFFFF");
-                        PdfBodyCell(table, "Cửa khẩu / Cảng / Hub", "#F8FAFC", false, true);
-                        PdfBodyCell(table, est.BorderGateCode != null ? $"{est.BorderGateCode} — {est.BorderGateName} [{est.BorderGateState}]" : "Vận chuyển nội địa trực tiếp", "#FFFFFF");
-                        PdfBodyCell(table, "Phân vùng giá cước", "#F8FAFC", false, true);
-                        PdfBodyCell(table, $"{est.ZoneCode} — {est.ZoneName} (DIM /{est.VolumetricDivisor})", "#FFFFFF");
-                    });
-
-                    col.Item().Text("2. Chi tiết Bóc tách Cước phí (VNĐ)").Bold().FontSize(10.5f).FontColor(BrandHex);
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(c =>
-                        {
-                            c.RelativeColumn(2f);
-                            c.RelativeColumn(2f);
-                            c.ConstantColumn(110);
-                        });
-                        table.Header(h =>
-                        {
-                            PdfHeaderCell(h, "Khoản mục");
-                            PdfHeaderCell(h, "Diễn giải");
-                            PdfHeaderCell(h, "Thành tiền (VNĐ)", true);
-                        });
-                        var lines = new (string K, string D, long V)[]
-                        {
-                            ("Cước cơ bản (BaseFee)", "Nấc đầu theo Zone & Dịch vụ", est.BaseFee),
-                            ("Cước vượt cân (ExtraKgFee)", $"Trọng lượng tính cước {est.ChargeableKg:0.##} kg", est.ExtraKgFee),
-                            ("Phụ phí nhiên liệu (BAF)", "Phụ phí xăng dầu đường bộ/biển", est.BafSurcharge),
-                            ("Phụ phí vùng sâu / Hải đảo (ODA)", "Áp dụng tuyến vùng xa / đặc khu", est.OdaSurcharge),
-                            ("Phí thông quan cửa khẩu / Cảng", est.BorderGateName ?? "Không áp dụng", est.BorderClearanceFee),
-                            ("Phí thu hộ COD", "Tính theo tỷ lệ COD Zone", est.CodFee)
-                        };
-                        for (int i = 0; i < lines.Length; i++)
-                        {
-                            var bg = i % 2 == 1 ? "#F8FAFC" : "#FFFFFF";
-                            PdfBodyCell(table, lines[i].K, bg);
-                            PdfBodyCell(table, lines[i].D, bg);
-                            PdfBodyCell(table, $"{lines[i].V:N0} đ", bg, true);
-                        }
-                        PdfBodyCell(table, "TỔNG CƯỚC DỰ KIẾN", "#F0F9FF", false, true);
-                        PdfBodyCell(table, $"Cam kết giao D+{est.PromisedDeliveryDays} ngày ({est.EffectiveLeadTimeHours:0.#}h)", "#F0F9FF", false, true);
-                        PdfBodyCell(table, $"{est.TotalFreightVnd:N0} đ", "#F0F9FF", true, true);
-                    });
-
-                    if (est.Warnings.Count > 0 || est.AlternativeRoute != null)
-                    {
-                        col.Item().Text("3. Cảnh báo Vận hành & Tuyến dự phòng").Bold().FontSize(10.5f).FontColor("#D97706");
-                        foreach (var w in est.Warnings)
-                            col.Item().Background("#FFFBEB").Border(0.5f).BorderColor("#FDE68A").Padding(6).Text("• " + w).FontSize(8.6f);
-                    }
-                });
-
-                page.Footer().Row(row =>
-                {
-                    row.RelativeItem().Text("MiniGeo · Báo giá tự động từ DB Biểu cước & Lead-Time VN 2025").FontSize(8).FontColor(Colors.Grey.Darken1);
-                    row.RelativeItem().AlignRight().Text(x =>
-                    {
-                        x.Span("Trang ").FontSize(8);
-                        x.CurrentPageNumber().FontSize(8);
-                        x.Span(" / ").FontSize(8);
-                        x.TotalPages().FontSize(8);
-                    });
-                });
-            });
-        });
-
-        return doc.GeneratePdf();
+        return pdf.Finish();
     }
 
     private static void WriteHeader(IXLWorksheet ws, string[] headers, double[] widths)
@@ -768,30 +557,5 @@ public sealed class GeoExportService(AppDbContext db) : IGeoExportService
         }
         ws.Row(1).Height = 24;
         ws.SheetView.FreezeRows(1);
-    }
-
-    private static void KpiBox(IContainer container, string label, string value, string sub)
-    {
-        container.Border(1).BorderColor("#CBD5E1").Background("#F8FAFC").Padding(8).Column(c =>
-        {
-            c.Item().Text(label).FontSize(8).FontColor(Colors.Grey.Darken2);
-            c.Item().Text(value).Bold().FontSize(12).FontColor(TealHex);
-            c.Item().Text(sub).FontSize(7.5f).FontColor(Colors.Grey.Darken1);
-        });
-    }
-
-    private static void PdfHeaderCell(TableCellDescriptor h, string text, bool right = false)
-    {
-        var cell = h.Cell().Background(TealHex).PaddingVertical(5).PaddingHorizontal(6);
-        var txt = right ? cell.AlignRight().Text(text) : cell.Text(text);
-        txt.Bold().FontSize(8.2f).FontColor(Colors.White);
-    }
-
-    private static void PdfBodyCell(TableDescriptor t, string text, string bg, bool right = false, bool bold = false)
-    {
-        var cell = t.Cell().Background(bg).BorderBottom(0.5f).BorderColor("#E2E8F0").PaddingVertical(3.5f).PaddingHorizontal(6);
-        var txt = right ? cell.AlignRight().Text(text) : cell.Text(text);
-        txt.FontSize(8.2f);
-        if (bold) txt.Bold();
     }
 }

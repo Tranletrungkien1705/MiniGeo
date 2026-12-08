@@ -72,13 +72,24 @@ export const api = {
   // Freight Cost & Lead-Time Estimator
   estimateFreight: (body) => req('/logistics/estimate', { method: 'POST', body }),
 
+  // Dealer Locator & Geo-Fencing
+  dealers: (params) => req(`/dealer-locator/dealers${qs(params)}`),
+  nearestDealers: (params) => req(`/dealer-locator/nearest${qs(params)}`),
+  createDealer: (body) => req('/dealer-locator/dealers', { method: 'POST', body }),
+  updateDealer: (id, body) => req(`/dealer-locator/dealers/${id}`, { method: 'PUT', body }),
+  deleteDealer: (id) => req(`/dealer-locator/dealers/${id}`, { method: 'DELETE' }),
+  dealerInquiries: (params) => req(`/dealer-locator/inquiries${qs(params)}`),
+  createDealerInquiry: (body) => req('/dealer-locator/inquiries', { method: 'POST', body }),
+
   // Exports
   exportExcelUrl: (region) => `${base}/export/geo.xlsx${qs({ region })}`,
   exportPdfUrl: (region) => `${base}/export/geo.pdf${qs({ region })}`,
   exportLogisticsExcelUrl: () => `${base}/export/logistics-matrix.xlsx`,
   exportLogisticsPdfUrl: () => `${base}/export/logistics-matrix.pdf`,
   exportEstimateExcelUrl: (params) => `${base}/export/estimate-quote.xlsx${qs(params)}`,
-  exportEstimatePdfUrl: (params) => `${base}/export/estimate-quote.pdf${qs(params)}`
+  exportEstimatePdfUrl: (params) => `${base}/export/estimate-quote.pdf${qs(params)}`,
+  exportDealersExcelUrl: (params) => `${base}/export/dealers.xlsx${qs(params)}`,
+  exportDealersPdfUrl: (params) => `${base}/export/dealers.pdf${qs(params)}`
 }
 
 export const REGIONS = ['Bắc', 'Trung', 'Nam']

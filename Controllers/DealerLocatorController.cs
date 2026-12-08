@@ -1,0 +1,77 @@
+using Microsoft.AspNetCore.Mvc;
+using MiniGeo.Services;
+
+namespace MiniGeo.Controllers;
+
+[ApiController]
+[Route("api/v1/dealer-locator")]
+[Produces("application/json")]
+public sealed class DealerLocatorController(IDealerLocatorService svc, ICache cache) : ControllerBase
+{
+    [HttpGet("dealers")]
+    public async Task<IActionResult> ListDealers(
+        [FromQuery] string? q = null,
+        [FromQuery] string? provinceCode = null,
+        [FromQuery] string? tier = null,
+        [FromQuery] string? service = null,
+        [FromQuery] bool? activeOnly = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 15)
+    {
+        var (items, total, p, ps, tp) = await svc.ListDealersAsync(q, provinceCode, tier, service, activeOnly, page, pageSize);
+        return Ok(new { items, total, page = p, pageSize = ps, totalPages = tp });
+    }
+
+    [HttpGet("nearest")]
+    public async Task<IActionResult> Nearest(
+        [FromQuery] double? lat = null,
+        [FromQuery] double? lng = null,
+        [FromQuery] string? provinceCode = null,
+        [FromQuery] string? tier = null,
+        [FromQuery] string? service = null,
+        [FromQuery] double? maxDistanceKm = null,
+        [FromQuery] int limit = 15)
+        => Ok(await svc.FindNearestAsync(lat, lng, provinceCode, tier, service, maxDistanceKm, limit));
+
+    [HttpPost("dealers")]
+    public async Task<IActionResult> CreateDealer([FromBody] DealerUpsertDto dto)
+    {
+        var (ok, err, dealer) = await svc.CreateDealerAsync(dto);
+        if (!ok) return BadRequest(new { error = err });
+        await cache.RemoveByPrefixAsync("geo:");
+        return Ok(new { ok = true, dealer });
+    }
+
+    [HttpPut("dealers/{id:int}")]
+    public async Task<IActionResult> UpdateDealer(int id, [FromBody] DealerUpsertDto dto)
+    {
+        var (ok, err, dealer) = await svc.UpdateDealerAsync(id, dto);
+        if (!ok) return BadRequest(new { error = err });
+        await cache.RemoveByPrefixAsync("geo:");
+        return Ok(new { ok = true, dealer });
+    }
+
+    [HttpDelete("dealers/{id:int}")]
+    public async Task<IActionResult> DeleteDealer(int id)
+    {
+        var (ok, err) = await svc.DeleteDealerAsync(id);
+        if (!ok) return NotFound(new { error = err });
+        await cache.RemoveByPrefixAsync("geo:");
+        return Ok(new { ok = true });
+    }
+
+    [HttpGet("inquiries")]
+    public async Task<IActionResult> ListInquiries([FromQuery] string? q = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 15)
+    {
+        var (items, total, p, ps, tp) = await svc.ListInquiriesAsync(q, page, pageSize);
+        return Ok(new { items, total, page = p, pageSize = ps, totalPages = tp });
+    }
+
+    [HttpPost("inquiries")]
+    public async Task<IActionResult> CreateInquiry([FromBody] DealerInquiryCreateDto dto)
+    {
+        var (ok, err, inquiry) = await svc.CreateInquiryAsync(dto);
+        if (!ok) return BadRequest(new { error = err });
+        return Ok(new { ok = true, inquiry });
+    }
+}

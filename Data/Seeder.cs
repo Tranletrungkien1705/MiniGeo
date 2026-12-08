@@ -217,6 +217,34 @@ public static class Seeder
         ("79","96","Standard",null,310,1.12,"15:30",8.0,11.0,1,5.0)
     };
 
+    private static readonly (string code, string name, string tier, string brand, string pcode, string pname, string dist, string addr, double lat, double lng, string services, string hours, string hotline, string email, double radiusKm)[] Dealers =
+    {
+        ("DL-HN-01", "Hyundai Đông Đô 3S (Cầu Giấy)", "3S", "Hyundai", "01", "Hà Nội", "Cầu Giấy", "Số 11 Hoàng Quốc Việt, Nghĩa Đô, Hà Nội", 21.0468, 105.7995, "Sales, Service, SpareParts, EV Charging", "07:30 - 18:30", "1900-636-001", "cskh@hyundaidongdo.vn", 18),
+        ("DL-HN-02", "Hyundai Giải Phóng 3S (Hoàng Mai)", "3S", "Hyundai", "01", "Hà Nội", "Hoàng Mai", "510 Ngọc Hồi, Thanh Trì, Hà Nội", 20.9465, 105.8442, "Sales, Service, SpareParts, Warranty", "08:00 - 18:00", "1900-636-002", "sales@hyundaigiaiphong.vn", 20),
+        ("DL-HN-03", "Hyundai Long Biên 3S", "3S", "Hyundai", "01", "Hà Nội", "Long Biên", "Số 3+5 Nguyễn Văn Linh, Long Biên, Hà Nội", 21.0502, 105.9082, "Sales, Service, SpareParts, Paint", "08:00 - 18:00", "1900-636-003", "cskh@hyundailongbien.vn", 18),
+        ("DL-HN-04", "VinaCore Express Hub Mỹ Đình 1S", "1S", "VinaCore", "01", "Hà Nội", "Nam Từ Liêm", "18 Phạm Hùng, Mỹ Đình, Hà Nội", 21.0280, 105.7780, "Sales, Finance, TestDrive", "08:30 - 19:00", "1900-686-011", "mydinh@vinacore.vn", 12),
+        ("DL-HP-01", "Hyundai Hải Phòng 3S (Hồng Bàng)", "3S", "Hyundai", "31", "Hải Phòng", "Hồng Bàng", "742 Nguyễn Văn Linh, Lê Chân, Hải Phòng", 20.8405, 106.6632, "Sales, Service, SpareParts", "08:00 - 17:30", "1900-636-031", "info@hyundaihaiphong.vn", 22),
+        ("DL-QN-01", "Hyundai Quảng Ninh 3S (Hạ Long)", "3S", "Hyundai", "22", "Quảng Ninh", "Hạ Long", "Km 105 QL18A, Hà Khẩu, Hạ Long, Quảng Ninh", 20.9688, 107.0185, "Sales, Service, SpareParts, Fleet", "08:00 - 17:30", "1900-636-022", "cskh@hyundaiquangninh.vn", 25),
+        ("DL-BN-01", "Hyundai Bắc Ninh 3S (VSIP)", "3S", "Hyundai", "27", "Bắc Ninh", "Kinh Bắc", "Lê Thái Tổ, Võ Cường, TP. Bắc Ninh", 21.1742, 106.0650, "Sales, Service, SpareParts", "08:00 - 17:30", "1900-636-027", "info@hyundaibacninh.vn", 20),
+        ("DL-TN-01", "Hyundai Thái Nguyên 3S", "3S", "Hyundai", "19", "Thái Nguyên", "Phan Đình Phùng", "Đường Bắc Sơn, Hoàng Văn Thụ, Thái Nguyên", 21.5880, 105.8402, "Sales, Service, SpareParts", "08:00 - 17:30", "1900-636-019", "cskh@hyundaithainguyen.vn", 28),
+        ("DL-PT-01", "Hyundai Việt Trì 3S (Phú Thọ)", "3S", "Hyundai", "25", "Phú Thọ", "Việt Trì", "ĐL Hùng Vương, Khu 4, Vân Phú, Việt Trì", 21.3391, 105.3822, "Sales, Service, SpareParts", "08:00 - 17:30", "1900-636-025", "info@hyundaiviettri.vn", 28),
+        ("DL-TH-01", "Hyundai Thanh Hóa 3S", "3S", "Hyundai", "38", "Thanh Hóa", "Hạc Thành", "174 ĐL Lê Lợi, Đông Hương, Thanh Hóa", 19.8058, 105.7924, "Sales, Service, SpareParts", "08:00 - 17:30", "1900-636-038", "cskh@hyundaithanhhoa.vn", 30),
+        ("DL-NA-01", "Hyundai Vinh 3S (Nghệ An)", "3S", "Hyundai", "40", "Nghệ An", "Thành Vinh", "Km3+500 ĐL V.I. Lê Nin, TP. Vinh", 18.6982, 105.6895, "Sales, Service, SpareParts, Rescue24/7", "07:30 - 18:00", "1900-636-040", "cskh@hyundaivinh.vn", 35),
+        ("DL-HUE-01", "Hyundai Huế 3S (Thuận Hóa)", "3S", "Hyundai", "46", "Huế", "Thuận Hóa", "97 An Dương Vương, An Đông, TP. Huế", 16.4495, 107.6020, "Sales, Service, SpareParts", "08:00 - 17:30", "1900-636-046", "cskh@hyundaihue.vn", 24),
+        ("DL-DN-01", "Hyundai Sông Hàn 3S (Đà Nẵng)", "3S", "Hyundai", "48", "Đà Nẵng", "Hải Châu", "86 Duy Tân, Hòa Thuận Đông, Hải Châu, Đà Nẵng", 16.0508, 108.2106, "Sales, Service, SpareParts, EV Charging", "07:30 - 18:00", "1900-636-048", "cskh@hyundaisonghan.vn", 22),
+        ("DL-DN-02", "VinaCore Service Center Liên Chiểu", "ServiceCenter", "VinaCore", "48", "Đà Nẵng", "Liên Chiểu", "210 Tôn Đức Thắng, Liên Chiểu, Đà Nẵng", 16.0685, 108.1528, "Service, SpareParts, Warranty", "08:00 - 17:30", "1900-686-048", "service-dn@vinacore.vn", 18),
+        ("DL-KH-01", "Hyundai Nha Trang 3S (Khánh Hòa)", "3S", "Hyundai", "56", "Khánh Hòa", "Nha Trang", "118 Đường 23/10, Phương Sơn, Nha Trang", 12.2488, 109.1745, "Sales, Service, SpareParts", "08:00 - 17:30", "1900-636-056", "cskh@hyundainhatrang.vn", 26),
+        ("DL-DL-01", "Hyundai Đắk Lắk 3S (Buôn Ma Thuột)", "3S", "Hyundai", "66", "Đắk Lắk", "Buôn Ma Thuột", "15A Nguyễn Chí Thanh, Tân An, Buôn Ma Thuột", 12.6945, 108.0715, "Sales, Service, SpareParts", "08:00 - 17:30", "1900-636-066", "cskh@hyundaidaklak.vn", 35),
+        ("DL-LD-01", "Hyundai Đà Lạt 1S & Xưởng Dịch vụ", "1S", "Hyundai", "68", "Lâm Đồng", "Xuân Hương - Đà Lạt", "12 Đường 3/4, Phường 3, TP. Đà Lạt", 11.9265, 108.4480, "Sales, TestDrive, QuickService", "08:00 - 17:30", "1900-636-068", "cskh@hyundaidalat.vn", 22),
+        ("DL-HCM-01", "Hyundai Ngọc An 3S (Thủ Đức)", "3S", "Hyundai", "79", "TP. Hồ Chí Minh", "Thủ Đức", "327 Quốc lộ 13, Hiệp Bình Phước, Thủ Đức", 10.8355, 106.7165, "Sales, Service, SpareParts, EV Charging", "07:30 - 18:30", "1900-636-079", "cskh@hyundaingocan.vn", 18),
+        ("DL-HCM-02", "Hyundai Gia Định 3S (Tân Bình)", "3S", "Hyundai", "79", "TP. Hồ Chí Minh", "Tân Bình", "94-96 Phạm Đình Hổ / Cộng Hòa, TP.HCM", 10.8012, 106.6485, "Sales, Service, SpareParts", "08:00 - 18:00", "1900-636-080", "cskh@hyundaigiadinh.vn", 16),
+        ("DL-HCM-03", "Hyundai Sài Gòn Showroom Quận 1", "1S", "Hyundai", "79", "TP. Hồ Chí Minh", "Sài Gòn", "66 Phổ Quang / Lê Lợi, Quận 1, TP.HCM", 10.7745, 106.7010, "Sales, Finance, Fleet", "08:30 - 19:30", "1900-636-081", "q1@hyundaisaigon.vn", 12),
+        ("DL-DNA-01", "Hyundai Biên Hòa 3S (Đồng Nai)", "3S", "Hyundai", "70", "Đồng Nai", "Trấn Biên", "210 Xa lộ Hà Nội, Tam Hòa, Biên Hòa", 10.9412, 106.8742, "Sales, Service, SpareParts, EV Charging", "08:00 - 18:00", "1900-636-070", "cskh@hyundaibienhoa.vn", 24),
+        ("DL-CT-01", "Hyundai Tây Đô 3S (Cần Thơ)", "3S", "Hyundai", "92", "Cần Thơ", "Ninh Kiều", "91 Cách Mạng Tháng 8, An Thới, Cần Thơ", 10.0568, 105.7642, "Sales, Service, SpareParts, Rescue24/7", "07:30 - 18:00", "1900-636-092", "cskh@hyundaitaydo.vn", 30),
+        ("DL-AG-01", "Hyundai An Giang 3S (Long Xuyên)", "3S", "Hyundai", "89", "An Giang", "Long Xuyên", "26/2A Trần Hưng Đạo, Mỹ Thới, An Giang", 10.3542, 105.4585, "Sales, Service, SpareParts", "08:00 - 17:30", "1900-636-089", "cskh@hyundaiangiang.vn", 32),
+        ("DL-CM-01", "VinaCore Service Cà Mau", "ServiceCenter", "VinaCore", "96", "Cà Mau", "Tân Thành", "QL1A Lý Văn Lâm, TP. Cà Mau", 9.1524, 105.1402, "Service, SpareParts, Warranty", "08:00 - 17:30", "1900-686-096", "service-cm@vinacore.vn", 35)
+    };
+
     private static string BuildBoundaryGeoJson(string code, string name, double lat, double lng, double areaKm2)
     {
         var halfSide = Math.Clamp(Math.Sqrt(Math.Max(200, areaKm2)) / 220.0, 0.14, 0.75);
@@ -499,6 +527,54 @@ public static class Seeder
             matrixDirty = true;
         }
         if (matrixDirty) await db.SaveChangesAsync();
+
+        // 7. Seed 24 Đại lý 3S/1S/ServiceCenter toàn quốc + Inquiry log (DealerLocator)
+        var existingDealers = (await db.DealerLocations.IgnoreQueryFilters().Select(d => d.Code).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool dealerDirty = false;
+        foreach (var d in Dealers)
+        {
+            if (existingDealers.Contains(d.code)) continue;
+            db.DealerLocations.Add(new DealerLocation
+            {
+                Code = d.code,
+                Name = d.name,
+                DealerTier = d.tier,
+                Brand = d.brand,
+                ProvinceCode = d.pcode,
+                ProvinceName = d.pname,
+                DistrictOrWard = d.dist,
+                Address = d.addr,
+                Latitude = d.lat,
+                Longitude = d.lng,
+                Services = d.services,
+                OperatingHours = d.hours,
+                Hotline = d.hotline,
+                Email = d.email,
+                GeoFenceRadiusKm = d.radiusKm,
+                FlagActive = true,
+                CreatedAt = DateTime.UtcNow
+            });
+            existingDealers.Add(d.code);
+            dealerDirty = true;
+        }
+        if (dealerDirty) await db.SaveChangesAsync();
+
+        if (!await db.DealerInquiryLogs.IgnoreQueryFilters().AnyAsync())
+        {
+            var d1 = await db.DealerLocations.FirstOrDefaultAsync(x => x.Code == "DL-HN-01");
+            var d2 = await db.DealerLocations.FirstOrDefaultAsync(x => x.Code == "DL-HCM-01");
+            var d3 = await db.DealerLocations.FirstOrDefaultAsync(x => x.Code == "DL-DN-01");
+            if (d1 != null && d2 != null && d3 != null)
+            {
+                db.DealerInquiryLogs.AddRange(
+                    new DealerInquiryLog { RequestCode = "DLQ-2026-0001", DealerId = d1.Id, DealerCode = d1.Code, CustomerName = "Nguyễn Minh Hoàng", CustomerPhone = "0902667788", ProductOrVehicle = "Hyundai Santa Fe Hybrid 2026", ServiceType = "TestDrive", Latitude = 21.0285, Longitude = 105.8542, DistanceKm = 6.02, Status = "MATCHED", Note = "Lái thử cuối tuần Cầu Giấy", CreatedAt = DateTime.UtcNow.AddHours(-10) },
+                    new DealerInquiryLog { RequestCode = "DLQ-2026-0002", DealerId = d2.Id, DealerCode = d2.Code, CustomerName = "Trần Thanh Tùng", CustomerPhone = "0913556677", ProductOrVehicle = "Hyundai IONIQ 5 EV", ServiceType = "Maintenance", Latitude = 10.7769, Longitude = 106.7009, DistanceKm = 6.73, Status = "CONTACTED", Note = "Bảo dưỡng định kỳ 20.000km + sạc nhanh", CreatedAt = DateTime.UtcNow.AddHours(-5) },
+                    new DealerInquiryLog { RequestCode = "DLQ-2026-0003", DealerId = d3.Id, DealerCode = d3.Code, CustomerName = "Lê Thị Hồng Nhung", CustomerPhone = "0982334411", ProductOrVehicle = "Hyundai Creta Cao cấp", ServiceType = "SpareParts", Latitude = 16.0544, Longitude = 108.2022, DistanceKm = 0.98, Status = "COMPLETED", Note = "Thay lọc gió & kiểm tra lốp", CreatedAt = DateTime.UtcNow.AddHours(-2) }
+                );
+                await db.SaveChangesAsync();
+            }
+        }
     }
 
     private static async Task MigrateSchemaAsync(AppDbContext db)
@@ -599,11 +675,60 @@ public static class Seeder
             "ALTER TABLE minigeo.\"LeadTimeMatrices\" ADD COLUMN IF NOT EXISTS \"TerrainFactor\" double precision NOT NULL DEFAULT 1.0",
             "ALTER TABLE minigeo.\"LeadTimeMatrices\" ADD COLUMN IF NOT EXISTS \"CutOffTime\" text NOT NULL DEFAULT '16:30'",
             "ALTER TABLE minigeo.\"LeadTimeMatrices\" ADD COLUMN IF NOT EXISTS \"SlaPenaltyPct\" double precision NOT NULL DEFAULT 5.0",
-            "ALTER TABLE minigeo.\"LeadTimeMatrices\" ADD COLUMN IF NOT EXISTS \"IsActive\" boolean NOT NULL DEFAULT TRUE"
+            "ALTER TABLE minigeo.\"LeadTimeMatrices\" ADD COLUMN IF NOT EXISTS \"IsActive\" boolean NOT NULL DEFAULT TRUE",
+
+            @"CREATE TABLE IF NOT EXISTS minigeo.""DealerLocations"" (
+                ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                ""Code"" text NOT NULL,
+                ""Name"" text NOT NULL DEFAULT '',
+                ""DealerTier"" text NOT NULL DEFAULT '3S',
+                ""Brand"" text NOT NULL DEFAULT 'Hyundai',
+                ""ProvinceCode"" text NOT NULL DEFAULT '',
+                ""ProvinceName"" text NOT NULL DEFAULT '',
+                ""DistrictOrWard"" text NOT NULL DEFAULT '',
+                ""Address"" text NOT NULL DEFAULT '',
+                ""Latitude"" double precision NOT NULL DEFAULT 0.0,
+                ""Longitude"" double precision NOT NULL DEFAULT 0.0,
+                ""Services"" text NOT NULL DEFAULT 'Sales, Service, SpareParts',
+                ""OperatingHours"" text NOT NULL DEFAULT '08:00 - 18:00',
+                ""Hotline"" text NOT NULL DEFAULT '',
+                ""Email"" text NOT NULL DEFAULT '',
+                ""GeoFenceRadiusKm"" double precision NOT NULL DEFAULT 15.0,
+                ""FlagActive"" boolean NOT NULL DEFAULT TRUE,
+                ""CreatedAt"" timestamp NOT NULL DEFAULT now()
+            )",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_DealerLocations_Code\" ON minigeo.\"DealerLocations\" (\"Code\")",
+            "CREATE INDEX IF NOT EXISTS \"IX_DealerLocations_ProvinceCode\" ON minigeo.\"DealerLocations\" (\"ProvinceCode\")",
+
+            @"CREATE TABLE IF NOT EXISTS minigeo.""DealerInquiryLogs"" (
+                ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                ""RequestCode"" text NOT NULL,
+                ""DealerId"" integer NOT NULL,
+                ""DealerCode"" text NOT NULL DEFAULT '',
+                ""CustomerName"" text NOT NULL DEFAULT '',
+                ""CustomerPhone"" text NOT NULL DEFAULT '',
+                ""ProductOrVehicle"" text NOT NULL DEFAULT '',
+                ""ServiceType"" text NOT NULL DEFAULT 'TestDrive',
+                ""Latitude"" double precision NOT NULL DEFAULT 0.0,
+                ""Longitude"" double precision NOT NULL DEFAULT 0.0,
+                ""DistanceKm"" double precision NOT NULL DEFAULT 0.0,
+                ""Status"" text NOT NULL DEFAULT 'MATCHED',
+                ""Note"" text NULL,
+                ""CreatedAt"" timestamp NOT NULL DEFAULT now()
+            )",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_DealerInquiryLogs_RequestCode\" ON minigeo.\"DealerInquiryLogs\" (\"RequestCode\")",
+            "CREATE INDEX IF NOT EXISTS \"IX_DealerInquiryLogs_DealerId\" ON minigeo.\"DealerInquiryLogs\" (\"DealerId\")"
         };
+        var conn = db.Database.GetDbConnection();
+        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
         foreach (var s in sql)
         {
-            try { await db.Database.ExecuteSqlRawAsync(s); }
+            try
+            {
+                await using var cmd = conn.CreateCommand();
+                cmd.CommandText = s;
+                await cmd.ExecuteNonQueryAsync();
+            }
             catch (Exception ex) { Console.Error.WriteLine($"[MiniGeo MigratePostgres] {ex.Message}"); }
         }
     }
@@ -662,7 +787,49 @@ public static class Seeder
                 ""SlaPenaltyPct"" REAL NOT NULL DEFAULT 5.0,
                 ""IsActive"" INTEGER NOT NULL DEFAULT 1
             )",
-            "CREATE INDEX IF NOT EXISTS \"IX_LeadTimeMatrices_OriginProvinceCode_DestProvinceCode_ServiceLevel\" ON \"LeadTimeMatrices\" (\"OriginProvinceCode\", \"DestProvinceCode\", \"ServiceLevel\")"
+            "CREATE INDEX IF NOT EXISTS \"IX_LeadTimeMatrices_OriginProvinceCode_DestProvinceCode_ServiceLevel\" ON \"LeadTimeMatrices\" (\"OriginProvinceCode\", \"DestProvinceCode\", \"ServiceLevel\")",
+
+            @"CREATE TABLE IF NOT EXISTS ""DealerLocations"" (
+                ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_DealerLocations"" PRIMARY KEY AUTOINCREMENT,
+                ""Code"" TEXT NOT NULL,
+                ""Name"" TEXT NOT NULL DEFAULT '',
+                ""DealerTier"" TEXT NOT NULL DEFAULT '3S',
+                ""Brand"" TEXT NOT NULL DEFAULT 'Hyundai',
+                ""ProvinceCode"" TEXT NOT NULL DEFAULT '',
+                ""ProvinceName"" TEXT NOT NULL DEFAULT '',
+                ""DistrictOrWard"" TEXT NOT NULL DEFAULT '',
+                ""Address"" TEXT NOT NULL DEFAULT '',
+                ""Latitude"" REAL NOT NULL DEFAULT 0.0,
+                ""Longitude"" REAL NOT NULL DEFAULT 0.0,
+                ""Services"" TEXT NOT NULL DEFAULT 'Sales, Service, SpareParts',
+                ""OperatingHours"" TEXT NOT NULL DEFAULT '08:00 - 18:00',
+                ""Hotline"" TEXT NOT NULL DEFAULT '',
+                ""Email"" TEXT NOT NULL DEFAULT '',
+                ""GeoFenceRadiusKm"" REAL NOT NULL DEFAULT 15.0,
+                ""FlagActive"" INTEGER NOT NULL DEFAULT 1,
+                ""CreatedAt"" TEXT NOT NULL DEFAULT ''
+            )",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_DealerLocations_Code\" ON \"DealerLocations\" (\"Code\")",
+            "CREATE INDEX IF NOT EXISTS \"IX_DealerLocations_ProvinceCode\" ON \"DealerLocations\" (\"ProvinceCode\")",
+
+            @"CREATE TABLE IF NOT EXISTS ""DealerInquiryLogs"" (
+                ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_DealerInquiryLogs"" PRIMARY KEY AUTOINCREMENT,
+                ""RequestCode"" TEXT NOT NULL,
+                ""DealerId"" INTEGER NOT NULL,
+                ""DealerCode"" TEXT NOT NULL DEFAULT '',
+                ""CustomerName"" TEXT NOT NULL DEFAULT '',
+                ""CustomerPhone"" TEXT NOT NULL DEFAULT '',
+                ""ProductOrVehicle"" TEXT NOT NULL DEFAULT '',
+                ""ServiceType"" TEXT NOT NULL DEFAULT 'TestDrive',
+                ""Latitude"" REAL NOT NULL DEFAULT 0.0,
+                ""Longitude"" REAL NOT NULL DEFAULT 0.0,
+                ""DistanceKm"" REAL NOT NULL DEFAULT 0.0,
+                ""Status"" TEXT NOT NULL DEFAULT 'MATCHED',
+                ""Note"" TEXT NULL,
+                ""CreatedAt"" TEXT NOT NULL DEFAULT ''
+            )",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_DealerInquiryLogs_RequestCode\" ON \"DealerInquiryLogs\" (\"RequestCode\")",
+            "CREATE INDEX IF NOT EXISTS \"IX_DealerInquiryLogs_DealerId\" ON \"DealerInquiryLogs\" (\"DealerId\")"
         };
         foreach (var s in ddl)
             await db.Database.ExecuteSqlRawAsync(s);

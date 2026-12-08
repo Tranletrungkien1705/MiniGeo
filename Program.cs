@@ -7,6 +7,7 @@ using Serilog;
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 FleetObs.ConfigureLogger("minigeo");
+LowMemPdfWriter.EnsureFontResolver();
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog();
@@ -21,6 +22,7 @@ builder.Services.AddDbContext<AppDbContext>(o =>
 });
 builder.Services.AddScoped<IGeoService, GeoService>();
 builder.Services.AddScoped<ILogisticsService, LogisticsService>();
+builder.Services.AddScoped<IDealerLocatorService, DealerLocatorService>();
 builder.Services.AddScoped<IGeoExportService, GeoExportService>();
 builder.Services.AddFleetObs();
 builder.Services.AddControllers();

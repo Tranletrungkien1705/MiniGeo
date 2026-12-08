@@ -76,4 +76,19 @@ public class ExportController(IGeoExportService exportSvc, ILogisticsService log
         return File(bytes, "application/pdf",
             $"MiniGeo-BaoGia-{origin}-{dest}-{DateTime.Today:yyyyMMdd}.pdf");
     }
+
+    [HttpGet("dealers.xlsx")]
+    public async Task<IActionResult> ExportDealersExcel([FromQuery] string? provinceCode = null, [FromQuery] string? tier = null)
+    {
+        var bytes = await exportSvc.ExportDealersExcelAsync(provinceCode, tier);
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"MiniGeo-DaiLy3S-{DateTime.Today:yyyyMMdd}.xlsx");
+    }
+
+    [HttpGet("dealers.pdf")]
+    public async Task<IActionResult> ExportDealersPdf([FromQuery] string? provinceCode = null, [FromQuery] string? tier = null)
+    {
+        var bytes = await exportSvc.ExportDealersPdfAsync(provinceCode, tier);
+        return File(bytes, "application/pdf", $"MiniGeo-DaiLy3S-{DateTime.Today:yyyyMMdd}.pdf");
+    }
 }

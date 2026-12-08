@@ -5,6 +5,7 @@ import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Dashboard, Hierarchy, Provinces, WardsDirectory } from './pages/DirectoryPages'
 import { Convert, Distance, Search } from './pages/ResolverPages'
 import { BorderGatesPage, EstimatorPage, FreightZonesPage, LeadTimesPage } from './pages/LogisticsPages'
+import { DealerLocatorPage } from './pages/DealerLocatorPage'
 
 const MODULES = [
   {
@@ -37,6 +38,7 @@ const MODULES = [
   {
     id: 'spatial', label: 'Dự toán & Bản đồ', icon: 'compass',
     items: [
+      { to: '/dealer-locator', label: 'Mạng lưới Đại lý & Geo-Fence', tag: '3S/1S', icon: 'compass' },
       { to: '/estimator', label: 'Tính Cước & Lead-Time', tag: 'Quote', icon: 'calculator' },
       { to: '/distance', label: 'Tính khoảng cách & GeoJSON', tag: 'Geo', icon: 'compass' }
     ]
@@ -50,10 +52,13 @@ function matchItem(it, pathname) {
 function ShellLayout() {
   const [navFilter, setNavFilter] = useState('')
   const [collapsed, setCollapsed] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [seedInfo, setSeedInfo] = useState(null)
   const loc = useLocation()
   const navigate = useNavigate()
+
+  useEffect(() => { setMobileNavOpen(false) }, [loc.pathname])
 
   const flatItems = useMemo(() => MODULES.flatMap(m => m.items.map(it => ({ ...it, group: m.label, path: it.to }))), [])
   const activeMod = useMemo(() => MODULES.find(m => m.items.some(it => matchItem(it, loc.pathname))) || MODULES[0], [loc.pathname])
@@ -83,13 +88,18 @@ function ShellLayout() {
   return (
     <div className="geo-shell">
       <header className="geo-topbar">
-        <NavLink to="/" className="geo-brand">
-          <div className="geo-brand-mark">MG</div>
-          <div>
-            <div className="geo-brand-name">MiniGeo</div>
-            <div className="geo-brand-sub">Địa giới &amp; Logistics VN 2025</div>
-          </div>
-        </NavLink>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <button type="button" className="geo-mobile-toggle" onClick={() => setMobileNavOpen(o => !o)} aria-label="Mở menu">
+            <Icon name="list" size={18} />
+          </button>
+          <NavLink to="/" className="geo-brand">
+            <div className="geo-brand-mark">MG</div>
+            <div>
+              <div className="geo-brand-name">MiniGeo</div>
+              <div className="geo-brand-sub">Địa giới &amp; Logistics VN 2025</div>
+            </div>
+          </NavLink>
+        </div>
         <nav className="geo-top-tabs" aria-label="Phân hệ chính">
           {MODULES.map(m => (
             <button key={m.id} type="button" className={`geo-top-tab ${m.id === activeMod.id ? 'active' : ''}`}
@@ -109,7 +119,8 @@ function ShellLayout() {
       </header>
 
       <div className="geo-body">
-        <aside className={`geo-sidebar ${collapsed ? 'collapsed' : ''}`}>
+        {mobileNavOpen && <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} />}
+        <aside className={`geo-sidebar ${collapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
           <div className="geo-sidebar-head">
             <span className="geo-sidebar-title">{activeMod.label}</span>
             <button type="button" className="geo-collapse-btn" onClick={() => setCollapsed(v => !v)} aria-label="Thu gọn menu">
@@ -121,7 +132,7 @@ function ShellLayout() {
           </div>
           <nav className="geo-subnav">
             {visibleSubs.map(it => (
-              <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => `geo-sublink ${isActive ? 'active' : ''}`}>
+              <NavLink key={it.to} to={it.to} end={it.end} onClick={() => setMobileNavOpen(false)} className={({ isActive }) => `geo-sublink ${isActive ? 'active' : ''}`}>
                 <Icon name={it.icon} size={15} /><span>{it.label}</span>
                 {it.tag && <span className="geo-sub-badge">{it.tag}</span>}
               </NavLink>
@@ -168,6 +179,7 @@ export default function App() {
         <Route path="freight-zones" element={<FreightZonesPage />} />
         <Route path="lead-times" element={<LeadTimesPage />} />
         <Route path="estimator" element={<EstimatorPage />} />
+        <Route path="dealer-locator" element={<DealerLocatorPage />} />
         <Route path="distance" element={<Distance />} />
       </Route>
     </Routes>
