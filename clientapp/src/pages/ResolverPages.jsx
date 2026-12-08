@@ -1,0 +1,456 @@
+import React, { useEffect, useMemo, useState } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
+import { api } from '../api'
+import { Pagination } from '../components/EnterprisePrimitives'
+import { Flash, ProvinceDrawer } from './DirectoryPages'
+
+export function Search() {
+  const [q, setQ] = useState('')
+  const [hits, setHits] = useState([])
+  const [auto, setAuto] = useState([])
+  const [addr, setAddr] = useState('Phường Sài Gòn, Quận 1, Bình Dương')
+  const [lookupRes, setLookupRes] = useState(null)
+  const [err, setErr] = useState(null)
+  const [openCode, setOpenCode] = useState(null)
+
+  const onType = async (val) => {
+    setQ(val)
+    if (val.trim().length >= 1) {
+      try {
+        const r = await api.autocomplete(val.trim(), 8)
+        setAuto(r.data || [])
+        setErr(null)
+      } catch (e) { setErr(e.message) }
+    } else setAuto([])
+  }
+
+  const doSearch = async () => {
+    if (!q.trim()) return
+    try {
+      const r = await api.search(q.trim())
+      setHits(r.data || [])
+      setErr(null)
+    } catch (e) { setErr(e.message) }
+  }
+
+  const doLookup = async () => {
+    if (!addr.trim()) return
+    try {
+      const r = await api.lookup(addr.trim())
+      setLookupRes(r.data)
+      setErr(null)
+    } catch (e) { setErr(e.message) }
+  }
+
+  return (
+    <>
+      <div className="toolbar">
+        <div><h1>Tìm kiếm & Chuẩn hóa Địa chỉ 2025</h1><div className="muted">Gợi ý Autocomplete tức thời (không dấu/có dấu) và chuẩn hóa địa chỉ cũ sang chuẩn 2 cấp + Mã CQT TT78.</div></div>
+        <div className="sp" />
+        <a href={api.exportExcelUrl()} className="btn ghost sm">Xuất Excel (.xlsx)</a>
+        <a href={api.exportPdfUrl()} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
+      </div>
+      {err && <Flash msg={{ ok: false, text: err }} onDismiss={() => setErr(null)} />}
+
+      <div className="charts-grid">
+        <div className="card">
+          <div className="card-header"><h2 className="card-title">Tìm kiếm & Autocomplete</h2></div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input value={q} onChange={e => onType(e.target.value)} placeholder="Nhập tên tỉnh, mã GSO, phường/xã, quận cũ…" onKeyDown={e => e.key === 'Enter' && doSearch()} />
+            <button type="button" className="btn" onClick={doSearch}>Tìm</button>
+          </div>
+          {auto.length > 0 && (
+            <div style={{ marginTop: 10, border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
+              {auto.map((a, i) => (
+                <div key={i} className="clickable" style={{ padding: '8px 12px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', cursor: 'pointer' }}
+                  onClick={() => a.code && setOpenCode(a.code)}>
+                  <div><b>{a.label}</b><div className="muted">{a.subLabel}</div></div>
+                  <span className="badge info">{a.level}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="card">
+          <div className="card-header"><h2 className="card-title">Chuẩn hóa Địa chỉ (Address Lookup)</h2></div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input value={addr} onChange={e => setAddr(e.target.value)} placeholder="VD: Phường Sài Gòn, Quận 1, Bình Dương" onKeyDown={e => e.key === 'Enter' && doLookup()} />
+            <button type="button" className="btn" onClick={doLookup}>Chuẩn hóa</button>
+          </div>
+          {lookupRes && (
+            <div style={{ marginTop: 12, padding: 12, borderRadius: 8, background: lookupRes.ok ? 'var(--ok-bg)' : 'var(--err-bg)', border: `1px solid ${lookupRes.ok ? 'var(--ok-border)' : 'var(--err-border)'}` }}>
+              {lookupRes.ok ? (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span className="muted">Địa chỉ chuẩn 2025:</span>
+                    <span className="badge success">Độ tin cậy: {Math.round((lookupRes.confidenceScore || 0.9) * 100)}%</span>
+                  </div>
+                  <div style={{ fontWeight: 800, fontSize: 15, margin: '4px 0' }}>{lookupRes.canonicalAddress}</div>
+                  <div className="muted">
+                    {lookupRes.note} · Mã CQT: <b className="mono">{lookupRes.taxAuthorityCode || '—'}</b> · Zone: <b className="mono">{lookupRes.defaultZoneCode || '—'}</b>
+                  </div>
+                </>
+              ) : <div>{lookupRes.note}</div>}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="card" style={{ padding: 0 }}>
+        <div className="table-wrap" style={{ border: 'none' }}>
+          <table><thead><tr><th>Loại</th><th>Tên đơn vị</th><th>Chi tiết</th><th>Mã tỉnh</th></tr></thead>
+            <tbody>{hits.map((h, i) => (
+              <tr key={i} className="clickable" onClick={() => h.code && setOpenCode(h.code)}>
+                <td><span className="badge primary">{h.type}</span></td><td><b>{h.name}</b></td><td className="muted">{h.detail}</td><td className="mono">{h.code || '—'}</td>
+              </tr>))}
+              {hits.length === 0 && <tr><td colSpan={4} className="muted center" style={{ padding: 20 }}>Nhập từ khóa và nhấn Tìm để liệt kê kết quả.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <ProvinceDrawer code={openCode} onClose={() => setOpenCode(null)} />
+    </>
+  )
+}
+
+export function Convert() {
+  const [tab, setTab] = useState('oldToNew') // 'oldToNew' | 'newToOld' | 'batch'
+  const [oldQuery, setOldQuery] = useState('Vĩnh Phúc')
+  const [oldList, setOldList] = useState([])
+  const [selectedConvert, setSelectedConvert] = useState(null)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(15)
+
+  const [provs, setProvs] = useState([])
+  const [selectedNewCode, setSelectedNewCode] = useState('79')
+  const [newDetail, setNewDetail] = useState(null)
+
+  const [batchText, setBatchText] = useState(
+    'Phường Sài Gòn, Quận 1, Bình Dương\n' +
+    'phuong thu dau mot, tinh binh duong\n' +
+    'TP. Vĩnh Yên, Vĩnh Phúc\n' +
+    'Phường Hội An, Quảng Nam\n' +
+    'Đặc khu Phú Quốc, Kiên Giang\n' +
+    'Cửa khẩu Hữu Nghị, Lạng Sơn'
+  )
+  const [batchRes, setBatchRes] = useState(null)
+  const [err, setErr] = useState(null)
+
+  const loadOldList = async (q = '') => {
+    try {
+      const r = await api.resolveOldToNew(q)
+      setOldList(r.data || [])
+      setErr(null)
+    } catch (e) { setErr(e.message) }
+  }
+
+  const doConvert = async (val) => {
+    const q = (val ?? oldQuery).trim()
+    if (!q) return
+    try {
+      const r = await api.convert(q)
+      setSelectedConvert(r.data)
+      setErr(null)
+    } catch (e) {
+      setErr(e.message)
+      setSelectedConvert(null)
+    }
+  }
+
+  const loadNewDetail = async (code) => {
+    if (!code) return
+    try {
+      const r = await api.resolveNewToOld(code)
+      setNewDetail(r.data)
+      setErr(null)
+    } catch (e) { setErr(e.message) }
+  }
+
+  const runBatch = async () => {
+    const lines = batchText.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+    if (!lines.length) { setErr('Cần nhập ít nhất 1 dòng địa chỉ để chuẩn hóa.'); return }
+    try {
+      const r = await api.lookupBatch(lines)
+      setBatchRes(r.data)
+      setErr(null)
+    } catch (e) { setErr(e.message) }
+  }
+
+  useEffect(() => {
+    loadOldList('')
+    doConvert('Vĩnh Phúc')
+    api.provinces().then(r => setProvs(r.data || [])).catch(e => setErr(e.message))
+    loadNewDetail('79')
+  }, [])
+
+  const filteredOld = useMemo(() => {
+    const q = oldQuery.trim().toLowerCase()
+    if (!q) return oldList
+    return oldList.filter(o => `${o.oldCode} ${o.oldName} ${o.newCode} ${o.newProvince} ${o.taxAuthorityCode || ''}`.toLowerCase().includes(q))
+  }, [oldList, oldQuery])
+
+  useEffect(() => { setPage(1) }, [oldQuery, pageSize])
+  const pagedOld = useMemo(() => {
+    const start = (page - 1) * pageSize
+    return filteredOld.slice(start, start + pageSize)
+  }, [filteredOld, page, pageSize])
+
+  const selectedOldDetail = useMemo(() => {
+    if (!selectedConvert) return null
+    return oldList.find(o => o.oldCode === selectedConvert.oldCode || o.oldName === selectedConvert.oldName) || null
+  }, [oldList, selectedConvert])
+
+  return (
+    <>
+      <div className="toolbar">
+        <div>
+          <h1>Bộ Chuyển đổi 2 chiều 63 Tỉnh cũ ↔ 34 Tỉnh mới (VN 2025)</h1>
+          <div className="muted">Tra cứu mã GSO cũ/mới, mã CQT TT78, danh sách tỉnh tiền thân và chuẩn hóa địa chỉ hàng loạt kèm điểm tin cậy.</div>
+        </div>
+        <div className="sp" />
+        <a href={api.exportExcelUrl()} className="btn ghost sm">Xuất Excel (.xlsx)</a>
+        <a href={api.exportPdfUrl()} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
+      </div>
+
+      {err && <Flash msg={{ ok: false, text: err }} onDismiss={() => setErr(null)} />}
+
+      <div className="tab-strip">
+        <button type="button" className={`tab-btn ${tab === 'oldToNew' ? 'active' : ''}`} onClick={() => setTab('oldToNew')}>
+          63 Tỉnh cũ → 34 Tỉnh mới (2025)
+        </button>
+        <button type="button" className={`tab-btn ${tab === 'newToOld' ? 'active' : ''}`} onClick={() => setTab('newToOld')}>
+          34 Tỉnh mới → Tiền thân & Phường/Xã
+        </button>
+        <button type="button" className={`tab-btn ${tab === 'batch' ? 'active' : ''}`} onClick={() => setTab('batch')}>
+          Chuẩn hóa Hàng loạt (Batch)
+        </button>
+      </div>
+
+      {tab === 'oldToNew' && (
+        <>
+          <div className="card">
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <div style={{ flex: 1, minWidth: 250 }}>
+                <label>Tìm theo Mã GSO cũ (VD: 26, 74, 49) hoặc Tên tỉnh/thành cũ</label>
+                <input value={oldQuery} onChange={e => setOldQuery(e.target.value)}
+                  placeholder="VD: Vĩnh Phúc, 26, Hải Dương, Bình Dương, Quảng Nam…"
+                  onKeyDown={e => e.key === 'Enter' && doConvert()} />
+              </div>
+              <button type="button" className="btn" onClick={() => doConvert()}>Chuyển đổi ngay</button>
+              <button type="button" className="btn ghost" onClick={() => setOldQuery('')}>Xem cả 63 tỉnh</button>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12 }}>
+              {['Vĩnh Phúc', '26', 'Hải Dương', 'Quảng Nam', 'Bình Dương', 'Bình Định', 'Kiên Giang', 'Hà Giang'].map(ex => (
+                <button key={ex} type="button" className="btn xs ghost" onClick={() => { setOldQuery(ex); doConvert(ex) }}>{ex}</button>
+              ))}
+            </div>
+          </div>
+
+          {selectedConvert && (
+            <div className="card" style={{ borderLeft: '5px solid var(--ok)' }}>
+              <div className="muted">Kết quả ánh xạ hành chính 2025</div>
+              <h2 style={{ fontSize: 19, margin: '6px 0 10px' }}>
+                <span className="mono">[{selectedConvert.oldCode || '—'}]</span> {selectedConvert.oldName} → <span style={{ color: 'var(--brand)' }}>[{selectedConvert.newCode}] {selectedConvert.newProvince}</span>
+              </h2>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+                <span className="badge primary">{selectedConvert.kind}</span>
+                <span className="badge info">Vùng {selectedConvert.region}</span>
+                {selectedConvert.taxAuthorityCode && <span className="badge secondary mono">CQT: {selectedConvert.taxAuthorityCode}</span>}
+                {selectedConvert.defaultZoneCode && <span className="badge secondary mono">Zone: {selectedConvert.defaultZoneCode}</span>}
+                {selectedConvert.adminCenter && <span className="badge success">Trung tâm HC: {selectedConvert.adminCenter}</span>}
+              </div>
+              {selectedOldDetail && (
+                <div className="muted">
+                  <b>Hợp nhất từ:</b> {(selectedOldDetail.siblings || []).map(s => `${s.oldName} (${s.oldCode})`).join(' + ')} · <b>Phường/Xã mẫu:</b> {(selectedOldDetail.wards || []).slice(0, 6).map(w => w.name).join(', ')}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="card" style={{ padding: 0 }}>
+            <div className="table-wrap" style={{ border: 'none' }}>
+              <table>
+                <thead><tr><th>Mã GSO cũ</th><th>Tỉnh / Thành cũ</th><th>Mã 2025</th><th>Tỉnh / TP Mới 2025</th><th>Trung tâm HC</th><th>Mã CQT</th><th>Loại biến đổi</th><th>Hợp nhất cùng</th></tr></thead>
+                <tbody>
+                  {pagedOld.map(o => (
+                    <tr key={o.id} className="clickable" onClick={() => { setOldQuery(o.oldName); doConvert(o.oldName) }}>
+                      <td className="mono"><b>{o.oldCode || '—'}</b></td>
+                      <td><b>{o.oldName}</b></td>
+                      <td className="mono">{o.newCode}</td>
+                      <td><b style={{ color: 'var(--brand)' }}>{o.newProvince}</b> <span className="muted">({o.region})</span></td>
+                      <td>{o.adminCenter || '—'}</td>
+                      <td className="mono">{o.taxAuthorityCode || '—'}</td>
+                      <td><span className={`badge ${o.isMerged ? 'warning' : 'success'}`}>{o.isMerged ? 'Hợp nhất' : 'Giữ nguyên'}</span></td>
+                      <td className="muted">{o.mergedFrom || '—'}</td>
+                    </tr>
+                  ))}
+                  {pagedOld.length === 0 && <tr><td colSpan={8} className="muted center" style={{ padding: 24 }}>Không có tỉnh cũ phù hợp.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <Pagination page={page} pageSize={pageSize} total={filteredOld.length} onPageChange={setPage} onPageSizeChange={setPageSize} />
+          </div>
+        </>
+      )}
+
+      {tab === 'newToOld' && (
+        <>
+          <div className="card">
+            <div className="form-grid" style={{ alignItems: 'end' }}>
+              <div>
+                <label>Chọn Tỉnh / TP mới 2025 (34 đơn vị)</label>
+                <select value={selectedNewCode} onChange={e => { setSelectedNewCode(e.target.value); loadNewDetail(e.target.value) }}>
+                  {provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name} ({p.region})</option>)}
+                </select>
+              </div>
+              <div>
+                <button type="button" className="btn" onClick={() => loadNewDetail(selectedNewCode)}>Tra cứu tiền thân</button>
+              </div>
+            </div>
+          </div>
+          {newDetail && (
+            <div className="split-grid">
+              <div className="card">
+                <div className="card-header"><h2 className="card-title">[{newDetail.code}] {newDetail.name}</h2><span className="badge primary">{newDetail.kind}</span></div>
+                <div className="detail-kv-grid" style={{ border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden', marginBottom: 14 }}>
+                  <div className="detail-kv"><div className="detail-kv-label">Trung tâm HC</div><div className="detail-kv-val">{newDetail.adminCenter || '—'}</div></div>
+                  <div className="detail-kv"><div className="detail-kv-label">Mã CQT (TT78)</div><div className="detail-kv-val mono">{newDetail.taxAuthorityCode || '—'}</div></div>
+                  <div className="detail-kv"><div className="detail-kv-label">Diện tích</div><div className="detail-kv-val tnum">{newDetail.areaKm2?.toLocaleString('vi-VN')} km²</div></div>
+                  <div className="detail-kv"><div className="detail-kv-label">Phân vùng cước</div><div className="detail-kv-val mono">{newDetail.defaultZoneCode || '—'}</div></div>
+                </div>
+                <h3 style={{ fontSize: 13.5, margin: '0 0 8px' }}>Các Tỉnh/Thành cũ hợp nhất ({(newDetail.predecessors || []).length}):</h3>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {(newDetail.predecessors || []).map((pr, idx) => (
+                    <span key={idx} className={`badge ${pr.isSameName ? 'success' : 'warning'}`}>
+                      <span className="mono">{pr.oldCode}</span> {pr.oldName}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="card" style={{ padding: 0 }}>
+                <div className="card-header" style={{ padding: '14px 18px', marginBottom: 0 }}>
+                  <h2 className="card-title">Phường / Xã / Đặc khu trực thuộc ({(newDetail.wards || []).length})</h2>
+                </div>
+                <div className="table-wrap" style={{ border: 'none', maxHeight: 360 }}>
+                  <table>
+                    <thead><tr><th>Mã</th><th>Tên đơn vị</th><th>Quận/Huyện cũ</th><th>Loại</th></tr></thead>
+                    <tbody>
+                      {(newDetail.wards || []).map(w => (
+                        <tr key={w.code}>
+                          <td className="mono">{w.code}</td>
+                          <td><b>{w.name}</b></td>
+                          <td className="muted">{w.oldDistrict || '—'}</td>
+                          <td><span className="badge info">{w.kind}</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {tab === 'batch' && (
+        <>
+          <div className="card">
+            <div className="card-header">
+              <h2 className="card-title">Chuẩn hóa Địa chỉ Hàng loạt (Mỗi dòng 1 địa chỉ, tối đa 500 dòng)</h2>
+              <button type="button" className="btn" onClick={runBatch}>Chuẩn hóa danh sách</button>
+            </div>
+            <textarea rows={6} value={batchText} onChange={e => setBatchText(e.target.value)}
+              placeholder="Nhập mỗi dòng 1 địa chỉ cũ hoặc không dấu..." />
+          </div>
+          {batchRes && (
+            <>
+              <div className="kpi-grid">
+                <div className="kpi"><div className="kpi-label">Tổng số dòng</div><div className="kpi-val">{batchRes.total}</div></div>
+                <div className="kpi"><div className="kpi-label">Khớp thành công</div><div className="kpi-val" style={{ color: 'var(--ok)' }}>{batchRes.matchedCount} / {batchRes.total}</div></div>
+                <div className="kpi"><div className="kpi-label">Độ tin cậy TB</div><div className="kpi-val" style={{ color: 'var(--brand)' }}>{Math.round((batchRes.avgConfidence || 0) * 100)}%</div></div>
+              </div>
+              <div className="card" style={{ padding: 0 }}>
+                <div className="table-wrap" style={{ border: 'none' }}>
+                  <table>
+                    <thead><tr><th>Địa chỉ gốc</th><th>Địa chỉ chuẩn VN 2025</th><th>Mã tỉnh / CQT</th><th>Zone</th><th>Tin cậy</th><th>Ghi chú</th></tr></thead>
+                    <tbody>
+                      {(batchRes.results || []).map((r, i) => (
+                        <tr key={i}>
+                          <td>{r.input}</td>
+                          <td>{r.ok ? <b>{r.canonicalAddress}</b> : <span className="muted">—</span>}</td>
+                          <td className="mono">{r.provinceCode ? `${r.provinceCode} · ${r.taxAuthorityCode || ''}` : '—'}</td>
+                          <td className="mono">{r.defaultZoneCode || '—'}</td>
+                          <td>
+                            <span className={`badge ${r.confidenceScore >= 0.85 ? 'success' : r.confidenceScore >= 0.65 ? 'warning' : 'danger'}`}>
+                              {Math.round((r.confidenceScore || 0) * 100)}%
+                            </span>
+                          </td>
+                          <td className="muted">{r.note}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
+export function Distance() {
+  const [provs, setProvs] = useState([])
+  const [from, setFrom] = useState('01')
+  const [to, setTo] = useState('79')
+  const [res, setRes] = useState(null)
+  const [err, setErr] = useState(null)
+  const loc = useLocation()
+
+  useEffect(() => {
+    const p = new URLSearchParams(loc.search).get('from')
+    if (p) setFrom(p)
+    api.provinces()
+      .then(r => { setProvs(r.data || []); setErr(null) })
+      .catch(e => setErr(e.message))
+  }, [])
+
+  const calc = () => {
+    if (!from || !to) return
+    api.distance(from, to)
+      .then(r => { setRes(r.data); setErr(null) })
+      .catch(e => { setErr(e.message); setRes(null) })
+  }
+
+  useEffect(() => { calc() }, [from, to])
+
+  return (
+    <>
+      <div className="toolbar">
+        <div><h1>Tính Khoảng cách & Phương vị (Haversine)</h1><div className="muted">Tính khoảng cách đường chim bay, hướng di chuyển và thời gian ước tính giữa các ĐVHC cấp tỉnh.</div></div>
+        <div className="sp" />
+        <NavLink to={`/estimator?from=${from}&to=${to}`} className="btn sm">Tính cước & Lead-Time tuyến này →</NavLink>
+        <a href={api.exportExcelUrl()} className="btn ghost sm">Xuất Excel (.xlsx)</a>
+        <a href={api.exportPdfUrl()} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
+      </div>
+      {err && <Flash msg={{ ok: false, text: err }} onDismiss={() => setErr(null)} />}
+      <div className="card">
+        <div className="form-grid" style={{ alignItems: 'end' }}>
+          <div><label>Từ Tỉnh / Thành phố</label><select value={from} onChange={e => setFrom(e.target.value)}>{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
+          <div><label>Đến Tỉnh / Thành phố</label><select value={to} onChange={e => setTo(e.target.value)}>{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
+          <div><button type="button" className="btn" style={{ width: '100%' }} onClick={calc}>Tính khoảng cách</button></div>
+        </div>
+      </div>
+      {res && (
+        <div className="kpi-grid">
+          <div className="kpi"><div className="kpi-label">Khoảng cách chim bay</div><div className="kpi-val" style={{ color: 'var(--brand)' }}>{res.distanceKm.toLocaleString('vi-VN')} km</div><div className="kpi-sub"><span>{res.fromName} → {res.toName}</span></div></div>
+          <div className="kpi"><div className="kpi-label">Phương vị (Bearing)</div><div className="kpi-val">{res.bearing}</div><div className="kpi-sub"><span>Hướng di chuyển chính</span></div></div>
+          <div className="kpi"><div className="kpi-label">Ước tính đường bộ cơ sở</div><div className="kpi-val">{res.estimatedHours} giờ</div><div className="kpi-sub"><span>Tốc độ TB 62 km/h (chưa gồm đèo/cửa khẩu)</span></div></div>
+        </div>
+      )}
+    </>
+  )
+}

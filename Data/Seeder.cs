@@ -7,42 +7,60 @@ namespace MiniGeo.Data;
 public static class Seeder
 {
     // 34 đơn vị hành chính cấp tỉnh sau sáp nhập 2025 (6 TP TW + 28 tỉnh) kèm tọa độ trung tâm, diện tích, dân số.
-    private static readonly (string code, string name, string kind, string region, string? merged, double lat, double lng, double areaKm2, long pop, string center)[] P =
+    private static readonly (string code, string name, string kind, string region, string? merged, double lat, double lng, double areaKm2, long pop, string center, string taxCode, string zoneCode)[] P =
     {
-        ("01","Hà Nội","Thành phố Trung ương","Bắc",null,21.0285,105.8542,3359.8,8500000,"Hoàn Kiếm"),
-        ("31","Hải Phòng","Thành phố Trung ương","Bắc","Hải Phòng, Hải Dương",20.8449,106.6881,3194.7,4100000,"Hồng Bàng"),
-        ("46","Huế","Thành phố Trung ương","Trung",null,16.4637,107.5909,4947.1,1230000,"Thuận Hóa"),
-        ("48","Đà Nẵng","Thành phố Trung ương","Trung","Đà Nẵng, Quảng Nam",16.0544,108.2022,11859.6,2750000,"Hải Châu"),
-        ("79","TP. Hồ Chí Minh","Thành phố Trung ương","Nam","TP.HCM, Bình Dương, Bà Rịa - Vũng Tàu",10.7769,106.7009,6772.6,13600000,"Sài Gòn"),
-        ("92","Cần Thơ","Thành phố Trung ương","Nam","Cần Thơ, Sóc Trăng, Hậu Giang",10.0452,105.7469,6360.8,3250000,"Ninh Kiều"),
-        ("04","Cao Bằng","Tỉnh","Bắc",null,22.6663,106.2522,6700.4,550000,"Thục Phán"),
-        ("08","Tuyên Quang","Tỉnh","Bắc","Tuyên Quang, Hà Giang",21.8236,105.2142,13795.5,1740000,"Minh Xuân"),
-        ("10","Lào Cai","Tỉnh","Bắc","Lào Cai, Yên Bái",22.4809,103.9755,13257.0,1660000,"Lào Cai"),
-        ("11","Điện Biên","Tỉnh","Bắc",null,21.3860,103.0230,9539.9,650000,"Điện Biên Phủ"),
-        ("12","Lai Châu","Tỉnh","Bắc",null,22.3862,103.4703,9068.7,490000,"Tân Phong"),
-        ("14","Sơn La","Tỉnh","Bắc",null,21.3256,103.9188,14109.8,1320000,"Chiềng Cơi"),
-        ("19","Thái Nguyên","Tỉnh","Bắc","Thái Nguyên, Bắc Kạn",21.5942,105.8482,8375.3,1670000,"Phan Đình Phùng"),
-        ("20","Lạng Sơn","Tỉnh","Bắc",null,21.8537,106.7615,8310.2,810000,"Lương Văn Tri"),
-        ("22","Quảng Ninh","Tỉnh","Bắc",null,20.9599,107.0425,6207.9,1380000,"Hạ Long"),
-        ("25","Phú Thọ","Tỉnh","Bắc","Phú Thọ, Vĩnh Phúc, Hòa Bình",21.3227,105.4020,9361.4,3660000,"Việt Trì"),
-        ("27","Bắc Ninh","Tỉnh","Bắc","Bắc Ninh, Bắc Giang",21.1861,106.0763,4718.6,3500000,"Kinh Bắc"),
-        ("33","Hưng Yên","Tỉnh","Bắc","Hưng Yên, Thái Bình",20.6464,106.0511,2514.8,3200000,"Phố Hiến"),
-        ("37","Ninh Bình","Tỉnh","Bắc","Ninh Bình, Hà Nam, Nam Định",20.2506,105.9745,3942.6,3820000,"Hoa Lư"),
-        ("38","Thanh Hóa","Tỉnh","Trung",null,19.8067,105.7852,11114.7,3740000,"Hạc Thành"),
-        ("40","Nghệ An","Tỉnh","Trung",null,18.6796,105.6813,16486.5,3470000,"Thành Vinh"),
-        ("42","Hà Tĩnh","Tỉnh","Trung",null,18.3428,105.9057,5994.4,1320000,"Thành Sen"),
-        ("45","Quảng Trị","Tỉnh","Trung","Quảng Trị, Quảng Bình",16.8163,107.1003,12700.0,1580000,"Đông Hà"),
-        ("51","Quảng Ngãi","Tỉnh","Trung","Quảng Ngãi, Kon Tum",15.1214,108.8044,14832.6,1860000,"Cẩm Thành"),
-        ("52","Gia Lai","Tỉnh","Trung","Gia Lai, Bình Định",13.9833,108.0000,21576.5,3150000,"Quy Nhơn"),
-        ("56","Khánh Hòa","Tỉnh","Trung","Khánh Hòa, Ninh Thuận",12.2388,109.1967,8555.9,1880000,"Nha Trang"),
-        ("66","Đắk Lắk","Tỉnh","Trung","Đắk Lắk, Phú Yên",12.6662,108.0378,18096.4,2830000,"Buôn Ma Thuột"),
-        ("68","Lâm Đồng","Tỉnh","Trung","Lâm Đồng, Đắk Nông, Bình Thuận",11.9404,108.4583,24233.1,3320000,"Xuân Hương - Đà Lạt"),
-        ("70","Đồng Nai","Tỉnh","Nam","Đồng Nai, Bình Phước",10.9453,106.8243,12737.2,4420000,"Trấn Biên"),
-        ("72","Tây Ninh","Tỉnh","Nam","Tây Ninh, Long An",11.3352,106.1099,8536.4,2950000,"Tân Ninh"),
-        ("82","Đồng Tháp","Tỉnh","Nam","Đồng Tháp, Tiền Giang",10.4938,105.6882,5938.6,3390000,"Cao Lãnh"),
-        ("86","Vĩnh Long","Tỉnh","Nam","Vĩnh Long, Bến Tre, Trà Vinh",10.2537,105.9722,6296.2,3360000,"Long Châu"),
-        ("89","An Giang","Tỉnh","Nam","An Giang, Kiên Giang",10.5216,105.1259,9888.9,3680000,"Rạch Giá"),
-        ("96","Cà Mau","Tỉnh","Nam","Cà Mau, Bạc Liêu",9.1768,105.1524,7942.4,2140000,"Tân Thành")
+        ("01","Hà Nội","Thành phố Trung ương","Bắc",null,21.0285,105.8542,3359.8,8500000,"Hoàn Kiếm","CQT-HN-01","Z1"),
+        ("31","Hải Phòng","Thành phố Trung ương","Bắc","Hải Phòng, Hải Dương",20.8449,106.6881,3194.7,4100000,"Hồng Bàng","CQT-HP-31","Z2"),
+        ("46","Huế","Thành phố Trung ương","Trung",null,16.4637,107.5909,4947.1,1230000,"Thuận Hóa","CQT-HUE-46","Z3"),
+        ("48","Đà Nẵng","Thành phố Trung ương","Trung","Đà Nẵng, Quảng Nam",16.0544,108.2022,11859.6,2750000,"Hải Châu","CQT-DN-48","Z3"),
+        ("79","TP. Hồ Chí Minh","Thành phố Trung ương","Nam","TP.HCM, Bình Dương, Bà Rịa - Vũng Tàu",10.7769,106.7009,6772.6,13600000,"Sài Gòn","CQT-HCM-79","Z1"),
+        ("92","Cần Thơ","Thành phố Trung ương","Nam","Cần Thơ, Sóc Trăng, Hậu Giang",10.0452,105.7469,6360.8,3250000,"Ninh Kiều","CQT-CT-92","Z3"),
+        ("04","Cao Bằng","Tỉnh","Bắc",null,22.6663,106.2522,6700.4,550000,"Thục Phán","CQT-CB-04","Z5"),
+        ("08","Tuyên Quang","Tỉnh","Bắc","Tuyên Quang, Hà Giang",21.8236,105.2142,13795.5,1740000,"Minh Xuân","CQT-TQ-08","Z6"),
+        ("10","Lào Cai","Tỉnh","Bắc","Lào Cai, Yên Bái",22.4809,103.9755,13257.0,1660000,"Lào Cai","CQT-LC-10","Z5"),
+        ("11","Điện Biên","Tỉnh","Bắc",null,21.3860,103.0230,9539.9,650000,"Điện Biên Phủ","CQT-DB-11","Z6"),
+        ("12","Lai Châu","Tỉnh","Bắc",null,22.3862,103.4703,9068.7,490000,"Tân Phong","CQT-LCH-12","Z6"),
+        ("14","Sơn La","Tỉnh","Bắc",null,21.3256,103.9188,14109.8,1320000,"Chiềng Cơi","CQT-SL-14","Z6"),
+        ("19","Thái Nguyên","Tỉnh","Bắc","Thái Nguyên, Bắc Kạn",21.5942,105.8482,8375.3,1670000,"Phan Đình Phùng","CQT-TN-19","Z2"),
+        ("20","Lạng Sơn","Tỉnh","Bắc",null,21.8537,106.7615,8310.2,810000,"Lương Văn Tri","CQT-LS-20","Z5"),
+        ("22","Quảng Ninh","Tỉnh","Bắc",null,20.9599,107.0425,6207.9,1380000,"Hạ Long","CQT-QN-22","Z5"),
+        ("25","Phú Thọ","Tỉnh","Bắc","Phú Thọ, Vĩnh Phúc, Hòa Bình",21.3227,105.4020,9361.4,3660000,"Việt Trì","CQT-PT-25","Z2"),
+        ("27","Bắc Ninh","Tỉnh","Bắc","Bắc Ninh, Bắc Giang",21.1861,106.0763,4718.6,3500000,"Kinh Bắc","CQT-BN-27","Z2"),
+        ("33","Hưng Yên","Tỉnh","Bắc","Hưng Yên, Thái Bình",20.6464,106.0511,2514.8,3200000,"Phố Hiến","CQT-HY-33","Z2"),
+        ("37","Ninh Bình","Tỉnh","Bắc","Ninh Bình, Hà Nam, Nam Định",20.2506,105.9745,3942.6,3820000,"Hoa Lư","CQT-NB-37","Z2"),
+        ("38","Thanh Hóa","Tỉnh","Trung",null,19.8067,105.7852,11114.7,3740000,"Hạc Thành","CQT-TH-38","Z3"),
+        ("40","Nghệ An","Tỉnh","Trung",null,18.6796,105.6813,16486.5,3470000,"Thành Vinh","CQT-NA-40","Z3"),
+        ("42","Hà Tĩnh","Tỉnh","Trung",null,18.3428,105.9057,5994.4,1320000,"Thành Sen","CQT-HT-42","Z3"),
+        ("45","Quảng Trị","Tỉnh","Trung","Quảng Trị, Quảng Bình",16.8163,107.1003,12700.0,1580000,"Đông Hà","CQT-QT-45","Z5"),
+        ("51","Quảng Ngãi","Tỉnh","Trung","Quảng Ngãi, Kon Tum",15.1214,108.8044,14832.6,1860000,"Cẩm Thành","CQT-QNG-51","Z3"),
+        ("52","Gia Lai","Tỉnh","Trung","Gia Lai, Bình Định",13.9833,108.0000,21576.5,3150000,"Quy Nhơn","CQT-GL-52","Z4"),
+        ("56","Khánh Hòa","Tỉnh","Trung","Khánh Hòa, Ninh Thuận",12.2388,109.1967,8555.9,1880000,"Nha Trang","CQT-KH-56","Z3"),
+        ("66","Đắk Lắk","Tỉnh","Trung","Đắk Lắk, Phú Yên",12.6662,108.0378,18096.4,2830000,"Buôn Ma Thuột","CQT-DL-66","Z4"),
+        ("68","Lâm Đồng","Tỉnh","Trung","Lâm Đồng, Đắk Nông, Bình Thuận",11.9404,108.4583,24233.1,3320000,"Xuân Hương - Đà Lạt","CQT-LD-68","Z4"),
+        ("70","Đồng Nai","Tỉnh","Nam","Đồng Nai, Bình Phước",10.9453,106.8243,12737.2,4420000,"Trấn Biên","CQT-DNA-70","Z2"),
+        ("72","Tây Ninh","Tỉnh","Nam","Tây Ninh, Long An",11.3352,106.1099,8536.4,2950000,"Tân Ninh","CQT-TNI-72","Z5"),
+        ("82","Đồng Tháp","Tỉnh","Nam","Đồng Tháp, Tiền Giang",10.4938,105.6882,5938.6,3390000,"Cao Lãnh","CQT-DT-82","Z3"),
+        ("86","Vĩnh Long","Tỉnh","Nam","Vĩnh Long, Bến Tre, Trà Vinh",10.2537,105.9722,6296.2,3360000,"Long Châu","CQT-VL-86","Z3"),
+        ("89","An Giang","Tỉnh","Nam","An Giang, Kiên Giang",10.5216,105.1259,9888.9,3680000,"Rạch Giá","CQT-AG-89","Z6"),
+        ("96","Cà Mau","Tỉnh","Nam","Cà Mau, Bạc Liêu",9.1768,105.1524,7942.4,2140000,"Tân Thành","CQT-CM-96","Z6")
+    };
+
+    // Mã tỉnh GSO chuẩn cho toàn bộ 63 tỉnh/thành trước sáp nhập 2025.
+    private static readonly Dictionary<string, string> OldGsoCodes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Hà Nội"] = "01", ["Hà Giang"] = "02", ["Cao Bằng"] = "04", ["Bắc Kạn"] = "06", ["Tuyên Quang"] = "08",
+        ["Lào Cai"] = "10", ["Điện Biên"] = "11", ["Lai Châu"] = "12", ["Sơn La"] = "14", ["Yên Bái"] = "15",
+        ["Hòa Bình"] = "17", ["Thái Nguyên"] = "19", ["Lạng Sơn"] = "20", ["Quảng Ninh"] = "22", ["Bắc Giang"] = "24",
+        ["Phú Thọ"] = "25", ["Vĩnh Phúc"] = "26", ["Bắc Ninh"] = "27", ["Hải Dương"] = "30", ["Hải Phòng"] = "31",
+        ["Hưng Yên"] = "33", ["Thái Bình"] = "34", ["Hà Nam"] = "35", ["Nam Định"] = "36", ["Ninh Bình"] = "37",
+        ["Thanh Hóa"] = "38", ["Nghệ An"] = "40", ["Hà Tĩnh"] = "42", ["Quảng Bình"] = "44", ["Quảng Trị"] = "45",
+        ["Huế"] = "46", ["Thừa Thiên Huế"] = "46", ["Đà Nẵng"] = "48", ["Quảng Nam"] = "49", ["Quảng Ngãi"] = "51",
+        ["Bình Định"] = "52", ["Phú Yên"] = "54", ["Khánh Hòa"] = "56", ["Ninh Thuận"] = "58", ["Bình Thuận"] = "60",
+        ["Kon Tum"] = "62", ["Gia Lai"] = "64", ["Đắk Lắk"] = "66", ["Đắk Nông"] = "67", ["Lâm Đồng"] = "68",
+        ["Bình Phước"] = "70", ["Tây Ninh"] = "72", ["Bình Dương"] = "74", ["Đồng Nai"] = "75", ["Bà Rịa - Vũng Tàu"] = "77",
+        ["TP.HCM"] = "79", ["TP. Hồ Chí Minh"] = "79", ["Long An"] = "80", ["Tiền Giang"] = "82", ["Bến Tre"] = "83",
+        ["Trà Vinh"] = "84", ["Vĩnh Long"] = "86", ["Đồng Tháp"] = "87", ["An Giang"] = "89", ["Kiên Giang"] = "91",
+        ["Cần Thơ"] = "92", ["Hậu Giang"] = "93", ["Sóc Trăng"] = "94", ["Bạc Liêu"] = "95", ["Cà Mau"] = "96"
     };
 
     private static readonly (string pcode, string name, string kind, string? merged, string oldDist, double lat, double lng)[] W =
@@ -94,6 +112,111 @@ public static class Seeder
         ("66","66W001","Phường Buôn Ma Thuột","Phường","Thắng Lợi, Tân Lợi, Tự An","TP. Buôn Ma Thuột (Đắk Lắk)",12.6797,108.0447)
     };
 
+    // Phường/Xã/Đặc khu mở rộng phủ thêm nhiều tỉnh & hải đảo ODA.
+    private static readonly (string pcode, string code, string name, string kind, string? merged, string oldDist, double lat, double lng, bool isOda, string tier)[] ExtraWards =
+    {
+        ("89","89DK01","Đặc khu Phú Quốc","Đặc khu","Dương Đông, An Thới và các xã đảo","TP. Phú Quốc (Kiên Giang)",10.2149,103.9612,true,"Hải đảo"),
+        ("79","79DK01","Đặc khu Côn Đảo","Đặc khu","Thị trấn Côn Đảo","Huyện Côn Đảo (BR-VT)",8.6869,106.6056,true,"Hải đảo"),
+        ("51","51DK01","Đặc khu Lý Sơn","Đặc khu","An Vĩnh, An Hải, An Bình","Huyện Lý Sơn (Quảng Ngãi)",15.3788,109.1155,true,"Hải đảo"),
+        ("04","04W001","Phường Thục Phán","Phường","Hợp Giang, Sông Bằng, Tân Giang","TP. Cao Bằng",22.6657,106.2579,false,"Miền núi"),
+        ("08","08W001","Phường Minh Xuân","Phường","Minh Xuân, Phan Thiết, Tân Quang","TP. Tuyên Quang",21.8235,105.2140,false,"Miền núi"),
+        ("11","11W001","Phường Điện Biên Phủ","Phường","Mường Thanh, Tân Thanh, Him Lam","TP. Điện Biên Phủ",21.3858,103.0219,true,"Miền núi"),
+        ("12","12W001","Phường Tân Phong","Phường","Tân Phong, Đoàn Kết, Quyết Thắng","TP. Lai Châu",22.3964,103.4581,true,"Miền núi"),
+        ("14","14W001","Phường Chiềng Cơi","Phường","Chiềng Lề, Quyết Thắng, Tô Hiệu","TP. Sơn La",21.3267,103.9144,true,"Miền núi"),
+        ("19","19W001","Phường Phan Đình Phùng","Phường","Hoàng Văn Thụ, Phan Đình Phùng, Trưng Vương","TP. Thái Nguyên",21.5928,105.8442,false,"Đô thị"),
+        ("20","20W001","Phường Lương Văn Tri","Phường","Chi Lăng, Tam Thanh, Vĩnh Trại","TP. Lạng Sơn",21.8529,106.7610,false,"Biên giới"),
+        ("25","25W001","Phường Việt Trì","Phường","Gia Cẩm, Nông Trang, Tiên Cát","TP. Việt Trì",21.3100,105.4018,false,"Đô thị"),
+        ("27","27W001","Phường Kinh Bắc","Phường","Suối Hoa, Tiền An, Vũ Ninh","TP. Bắc Ninh",21.1860,106.0762,false,"Đô thị"),
+        ("33","33W001","Phường Phố Hiến","Phường","Hiến Nam, Hồng Châu, Lê Lợi","TP. Hưng Yên",20.6462,106.0510,false,"Đô thị"),
+        ("37","37W001","Phường Hoa Lư","Phường","Đông Thành, Tân Thành, Vân Giang","TP. Hoa Lư (Ninh Bình)",20.2546,105.9751,false,"Đô thị"),
+        ("42","42W001","Phường Thành Sen","Phường","Bắc Hà, Nam Hà, Trần Phú","TP. Hà Tĩnh",18.3429,105.9056,false,"Đô thị"),
+        ("45","45W001","Phường Đông Hà","Phường","Phường 1, Phường 3, Đông Lễ","TP. Đông Hà",16.8162,107.1001,false,"Đô thị"),
+        ("52","52W001","Phường Quy Nhơn","Phường","Lê Hồng Phong, Lý Thường Kiệt, Trần Phú","TP. Quy Nhơn (Bình Định)",13.7829,109.2197,false,"Đô thị"),
+        ("70","70W001","Phường Trấn Biên","Phường","Bửu Long, Quyết Thắng, Quang Vinh","TP. Biên Hòa",10.9465,106.8241,false,"Đô thị"),
+        ("72","72W001","Phường Tân Ninh","Phường","Phường 1, Phường 2, Phường 3","TP. Tây Ninh",11.3105,106.0982,false,"Đô thị"),
+        ("82","82W001","Phường Cao Lãnh","Phường","Phường 1, Phường 2, Hòa Thuận","TP. Cao Lãnh",10.4602,105.6329,false,"Đô thị"),
+        ("86","86W001","Phường Long Châu","Phường","Phường 1, Phường 2, Phường 9","TP. Vĩnh Long",10.2541,105.9721,false,"Đô thị"),
+        ("96","96W001","Phường Tân Thành","Phường","Phường 2, Phường 5, Tân Thành","TP. Cà Mau",9.1768,105.1524,true,"Nông thôn")
+    };
+
+    private static readonly (string code, string customs, string name, string type, string country, string pcode, double avgH, double delayH, long fee, string state, string? alt)[] Gates =
+    {
+        ("20CK01","11CC01","Cửa khẩu Quốc tế Hữu Nghị","Biên giới bộ","CN","20",8.0,0.0,350000,"NormalOpen","20CK02"),
+        ("20CK02","11CC02","Cửa khẩu Tân Thanh","Biên giới bộ","CN","20",7.5,8.0,320000,"PeakQueue","20CK01"),
+        ("22CK01","15CC01","Cửa khẩu Quốc tế Móng Cái","Biên giới bộ","CN","22",6.5,0.0,310000,"NormalOpen","31CB01"),
+        ("10CK01","12CC01","Cửa khẩu Quốc tế Lào Cai","Biên giới bộ","CN","10",7.0,0.0,290000,"NormalOpen","20CK01"),
+        ("72CK01","45CC01","Cửa khẩu Quốc tế Mộc Bài","Biên giới bộ","KH","72",5.0,0.0,260000,"NormalOpen","89CK01"),
+        ("45CK01","32CC01","Cửa khẩu Quốc tế Lao Bảo","Biên giới bộ","LA","45",6.0,0.0,250000,"NormalOpen","48CB01"),
+        ("89CK01","51CC01","Cửa khẩu Quốc tế Tịnh Biên","Biên giới bộ","KH","89",6.5,5.0,240000,"PeakQueue","72CK01"),
+        ("31CB01","03CC01","Cảng Hải Phòng (Chùa Vẽ - Lạch Huyện)","Cảng biển","INTL","31",14.0,0.0,480000,"NormalOpen","48CB01"),
+        ("79CB01","02CC01","Cảng Cát Lái (Tân Cảng Sài Gòn)","Cảng biển","INTL","79",16.0,0.0,520000,"NormalOpen","56CB01"),
+        ("48CB01","04CC01","Cảng Tiên Sa - Liên Chiểu","Cảng biển","INTL","48",12.0,0.0,420000,"NormalOpen","31CB01"),
+        ("56CB01","37CC01","Cảng Quốc tế Cam Ranh","Cảng biển","INTL","56",11.0,0.0,400000,"NormalOpen","79CB01"),
+        ("79KH01","HUB-MN01","Kho Thủ Đức (Fulfillment Hub Miền Nam)","Kho trung chuyển","VN","79",2.5,0.0,45000,"NormalOpen","70KH01"),
+        ("01KH01","HUB-MB01","Kho Long Biên (Fulfillment Hub Miền Bắc)","Kho trung chuyển","VN","01",2.5,0.0,45000,"NormalOpen","27KH01"),
+        ("48KH01","HUB-MT01","Kho Đà Nẵng (Fulfillment Hub Miền Trung)","Kho trung chuyển","VN","48",2.0,0.0,40000,"NormalOpen","48CB01"),
+        ("70KH01","HUB-MN02","Kho vận ICD Sóng Thần - Biên Hòa","Kho trung chuyển","VN","70",3.0,0.0,55000,"NormalOpen","79KH01"),
+        ("27KH01","HUB-MB02","Kho Công nghiệp Yên Phong - VSIP Bắc Ninh","Kho trung chuyển","VN","27",2.5,0.0,50000,"NormalOpen","01KH01"),
+        ("92KH01","HUB-DB01","Kho Trung chuyển Cần Thơ (Hub ĐBSCL)","Kho trung chuyển","VN","92",3.0,0.0,50000,"NormalOpen","79KH01"),
+        ("01KH02","AIR-HAN","Kho Nội Bài (Air Cargo Hub)","Hàng không","INTL","01",4.0,0.0,180000,"NormalOpen","79KH02"),
+        ("79KH02","AIR-SGN","Kho Tân Sơn Nhất (Air Express Hub)","Hàng không","INTL","79",4.0,0.0,180000,"NormalOpen","01KH02")
+    };
+
+    private static readonly (string code, string name, string originReg, string tier, int dim, long baseFee, long extraKg, double baf, long oda, double cod, long minFee)[] Zones =
+    {
+        ("Z1","Zone 1 — Nội tỉnh & Nội đô Siêu tốc","Toàn quốc","Nội tỉnh / Đô thị",6000,22000,4500,8.0,0,1.0,22000),
+        ("Z2","Zone 2 — Nội miền Đồng bằng & KCN","Bắc","Nội miền",6000,32000,7500,10.0,0,1.2,32000),
+        ("Z3","Zone 3 — Cận vùng Bắc–Trung / Nam–Trung","Trung","Cận vùng",6000,45000,11000,12.0,0,1.2,45000),
+        ("Z4","Zone 4 — Liên miền Bắc ↔ Nam Trục CT01","Toàn quốc","Liên miền",5000,58000,14500,14.0,0,1.5,58000),
+        ("Z5","Zone 5 — Hành lang Cửa khẩu Biên giới CN/LA/KH","Biên giới CN","Miền núi / Biên giới",5000,75000,18000,15.0,25000,1.5,75000),
+        ("Z6","Zone 6 — Vùng sâu, Miền núi cao & Hải đảo ODA","Toàn quốc","Hải đảo / ODA",5000,92000,22000,16.0,55000,1.8,95000),
+        ("Z1-EXP","Zone 1 Express — Giao hỏa tốc Nội đô","Toàn quốc","Nội tỉnh / Đô thị",5000,34000,6500,8.0,0,1.0,34000),
+        ("Z2-EXP","Zone 2 Express — Tuyến nhanh Nội miền","Bắc","Nội miền",5000,48000,10500,10.0,0,1.2,48000),
+        ("Z3-EXP","Zone 3 Express — Bay / Cao tốc Cận vùng","Trung","Cận vùng",5000,68000,15500,12.0,0,1.2,68000),
+        ("Z4-EXP","Zone 4 Express — Air Cargo Bắc ↔ Nam","Toàn quốc","Liên miền",5000,95000,22500,14.0,0,1.5,95000),
+        ("Z5-EXP","Zone 5 Express — Thông quan ưu tiên Biên giới","Biên giới CN","Miền núi / Biên giới",5000,115000,26000,15.0,25000,1.5,115000),
+        ("Z6-EXP","Zone 6 Express — Bay / Tàu cao tốc Hải đảo","Toàn quốc","Hải đảo / ODA",5000,140000,32000,16.0,65000,1.8,140000),
+        ("Z1-COLD","Zone 1 Cold — Chuỗi lạnh Nội tỉnh (2–8°C)","Toàn quốc","Nội tỉnh / Đô thị",5000,42000,8000,12.0,0,1.0,42000),
+        ("Z2-COLD","Zone 2 Cold — Xe lạnh Nội miền","Nam","Nội miền",5000,62000,13000,14.0,0,1.2,62000),
+        ("Z4-COLD","Zone 4 Cold — Container lạnh Bắc ↔ Nam","Toàn quốc","Liên miền",5000,125000,24000,18.0,0,1.5,125000),
+        ("Z5-COLD","Zone 5 Cold — Nông sản lạnh Cửa khẩu","Biên giới CN","Miền núi / Biên giới",5000,145000,28000,18.0,30000,1.5,145000)
+    };
+
+    private static readonly (string from, string to, string svc, string? gate, double km, double terrain, string cutoff, double minH, double maxH, int days, double penalty)[] LeadTimes =
+    {
+        ("20","01","Standard","20CK01",168,1.15,"16:30",4.5,7.0,1,5.0),
+        ("20","01","Express","20CK01",168,1.15,"17:30",3.0,5.0,1,8.0),
+        ("20","01","Cold","20CK01",168,1.18,"15:00",5.0,8.0,1,10.0),
+        ("20","79","Standard","20CK01",1690,1.08,"15:30",52.0,66.0,3,5.0),
+        ("20","79","Express","20CK01",1690,1.08,"16:30",24.0,32.0,2,8.0),
+        ("20","79","Cold","20CK01",1690,1.10,"14:30",56.0,70.0,3,10.0),
+        ("22","01","Standard","22CK01",295,1.08,"16:00",6.0,9.0,1,5.0),
+        ("22","01","Express","22CK01",295,1.08,"17:00",4.5,6.5,1,8.0),
+        ("10","01","Standard","10CK01",305,1.18,"16:00",6.5,10.0,1,5.0),
+        ("10","01","Express","10CK01",305,1.18,"17:00",4.5,7.0,1,8.0),
+        ("01","79","Standard",null,1620,1.05,"17:00",46.0,58.0,3,5.0),
+        ("01","79","Express",null,1620,1.05,"18:00",18.0,26.0,1,10.0),
+        ("01","79","Cold",null,1620,1.08,"15:30",48.0,60.0,3,10.0),
+        ("79","01","Standard",null,1620,1.05,"17:00",46.0,58.0,3,5.0),
+        ("79","01","Express",null,1620,1.05,"18:00",18.0,26.0,1,10.0),
+        ("01","48","Standard",null,765,1.08,"16:30",18.0,24.0,2,5.0),
+        ("01","48","Express",null,765,1.08,"17:30",10.0,14.0,1,8.0),
+        ("79","48","Standard",null,855,1.08,"16:30",20.0,28.0,2,5.0),
+        ("79","48","Express",null,855,1.08,"17:30",10.0,15.0,1,8.0),
+        ("01","11","Standard",null,455,1.42,"14:30",11.0,15.0,2,5.0),
+        ("79","92","Standard",null,175,1.02,"17:30",4.0,6.0,1,5.0),
+        ("79","92","Express",null,175,1.02,"18:30",2.5,4.0,1,8.0),
+        ("79","89","Standard",null,265,1.28,"14:00",14.0,24.0,2,6.0),
+        ("79","72","Standard","72CK01",75,1.05,"16:30",2.5,4.0,1,5.0),
+        ("48","45","Standard","45CK01",245,1.22,"15:30",6.0,9.0,1,5.0),
+        ("31","79","Standard","31CB01",1580,1.10,"15:00",72.0,96.0,4,5.0),
+        ("01","31","Standard","31CB01",115,1.00,"17:30",2.5,4.0,1,4.0),
+        ("79","70","Standard",null,42,1.00,"18:00",1.5,3.0,1,4.0),
+        ("01","27","Standard",null,40,1.00,"18:00",1.5,3.0,1,4.0),
+        ("79","68","Standard",null,305,1.26,"16:00",7.5,10.0,1,5.0),
+        ("79","96","Standard",null,310,1.12,"15:30",8.0,11.0,1,5.0)
+    };
+
     private static string BuildBoundaryGeoJson(string code, string name, double lat, double lng, double areaKm2)
     {
         var halfSide = Math.Clamp(Math.Sqrt(Math.Max(200, areaKm2)) / 220.0, 0.14, 0.75);
@@ -114,14 +237,13 @@ public static class Seeder
     {
         await db.Database.EnsureCreatedAsync();
         await MigrateSchemaAsync(db);
-
         await SeedRichEnterpriseDataAsync(db);
     }
 
-    /// <summary>Backfill đầy đủ 34 tỉnh/TP, 63 đơn vị cũ, phường trọng điểm &amp; cửa khẩu/cảng/kho logistics — 100% idempotent.</summary>
+    /// <summary>Backfill đầy đủ 34 tỉnh/TP, 63 đơn vị cũ (kèm OldCode GSO), phường trọng điểm, cửa khẩu/cảng, vùng cước &amp; ma trận lead-time — 100% idempotent.</summary>
     public static async Task SeedRichEnterpriseDataAsync(AppDbContext db)
     {
-        // 1. Đảm bảo đủ 34 tỉnh/TP sau sáp nhập 2025 + backfill tọa độ/GeoJSON
+        // 1. Đảm bảo đủ 34 tỉnh/TP sau sáp nhập 2025 + backfill tọa độ/GeoJSON/TaxAuthorityCode/DefaultZoneCode
         var existingProvinces = await db.Provinces.IgnoreQueryFilters().ToListAsync();
         var provByCode = existingProvinces.ToDictionary(p => p.Code, StringComparer.OrdinalIgnoreCase);
         bool provDirty = false;
@@ -142,33 +264,52 @@ public static class Seeder
                     AreaKm2 = x.areaKm2,
                     Population = x.pop,
                     AdminCenter = x.center,
+                    TaxAuthorityCode = x.taxCode,
+                    DefaultZoneCode = x.zoneCode,
                     BoundaryGeoJson = BuildBoundaryGeoJson(x.code, x.name, x.lat, x.lng, x.areaKm2)
                 };
                 db.Provinces.Add(pv);
                 provByCode[x.code] = pv;
                 provDirty = true;
             }
-            else if (pv.Latitude == null || pv.BoundaryGeoJson == null)
+            else
             {
-                pv.Latitude = x.lat;
-                pv.Longitude = x.lng;
-                pv.AreaKm2 = x.areaKm2;
-                pv.Population = x.pop;
-                pv.AdminCenter = x.center;
-                pv.BoundaryGeoJson = BuildBoundaryGeoJson(x.code, x.name, x.lat, x.lng, x.areaKm2);
-                provDirty = true;
+                if (pv.Latitude == null || pv.BoundaryGeoJson == null)
+                {
+                    pv.Latitude = x.lat;
+                    pv.Longitude = x.lng;
+                    pv.AreaKm2 = x.areaKm2;
+                    pv.Population = x.pop;
+                    pv.AdminCenter = x.center;
+                    pv.BoundaryGeoJson = BuildBoundaryGeoJson(x.code, x.name, x.lat, x.lng, x.areaKm2);
+                    provDirty = true;
+                }
+                if (string.IsNullOrWhiteSpace(pv.TaxAuthorityCode) || string.IsNullOrWhiteSpace(pv.DefaultZoneCode))
+                {
+                    pv.TaxAuthorityCode ??= x.taxCode;
+                    pv.DefaultZoneCode ??= x.zoneCode;
+                    provDirty = true;
+                }
             }
         }
         if (provDirty) await db.SaveChangesAsync();
 
-        // 2. Đảm bảo đủ ánh xạ tỉnh cũ (63 tỉnh trước 2025 → 34 tỉnh mới)
-        var existingOlds = (await db.OldProvinces.IgnoreQueryFilters()
-            .Select(o => new { o.NewProvinceId, o.OldName })
-            .ToListAsync())
+        // 2. Đảm bảo đủ ánh xạ 63 tỉnh cũ (kèm OldCode GSO chuẩn) → 34 tỉnh mới
+        var existingOldList = await db.OldProvinces.IgnoreQueryFilters().ToListAsync();
+        var existingOldKeys = existingOldList
             .Select(o => $"{o.NewProvinceId}::{o.OldName}")
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         bool oldDirty = false;
+        foreach (var o in existingOldList)
+        {
+            if (string.IsNullOrWhiteSpace(o.OldCode) && OldGsoCodes.TryGetValue(o.OldName.Trim(), out var gso))
+            {
+                o.OldCode = gso;
+                oldDirty = true;
+            }
+        }
+
         foreach (var p in provByCode.Values)
         {
             var names = string.IsNullOrWhiteSpace(p.MergedFrom)
@@ -177,15 +318,16 @@ public static class Seeder
             foreach (var nm in names)
             {
                 var key = $"{p.Id}::{nm}";
-                if (existingOlds.Contains(key)) continue;
-                db.OldProvinces.Add(new OldProvince { OldName = nm, OldCode = "", NewProvinceId = p.Id });
-                existingOlds.Add(key);
+                if (existingOldKeys.Contains(key)) continue;
+                OldGsoCodes.TryGetValue(nm, out var oldCode);
+                db.OldProvinces.Add(new OldProvince { OldName = nm, OldCode = oldCode ?? "", NewProvinceId = p.Id });
+                existingOldKeys.Add(key);
                 oldDirty = true;
             }
         }
         if (oldDirty) await db.SaveChangesAsync();
 
-        // 3. Đảm bảo các phường trọng điểm ban đầu + 22 cửa khẩu / cảng / kho fulfillment
+        // 3. Đảm bảo các phường trọng điểm ban đầu + HubWards + ExtraWards (giữ nguyên tương thích test 20CK01, 79CB01, 01KH01)
         var existingWardCodes = (await db.Wards.IgnoreQueryFilters().Select(w => w.Code).ToListAsync())
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var existingWardNames = (await db.Wards.IgnoreQueryFilters().Select(w => new { w.ProvinceId, w.Name }).ToListAsync())
@@ -215,7 +357,9 @@ public static class Seeder
                 MergedFrom = w.merged,
                 OldDistrict = w.oldDist,
                 Latitude = w.lat,
-                Longitude = w.lng
+                Longitude = w.lng,
+                IsRemoteOda = w.kind == "Đặc khu",
+                GeographyTier = w.kind == "Đặc khu" ? "Hải đảo" : "Đô thị"
             });
             existingWardCodes.Add(code);
             existingWardNames.Add(nameKey);
@@ -237,53 +381,327 @@ public static class Seeder
                 MergedFrom = hw.merged,
                 OldDistrict = hw.oldDist,
                 Latitude = hw.lat,
-                Longitude = hw.lng
+                Longitude = hw.lng,
+                IsRemoteOda = false,
+                GeographyTier = hw.kind is "Cửa khẩu" or "Cảng biển" or "Kho trung chuyển" ? "Hạ tầng Hub" : "Đô thị"
             });
             existingWardCodes.Add(hw.code);
             existingWardNames.Add(nameKey);
             wardDirty = true;
         }
+
+        foreach (var ew in ExtraWards)
+        {
+            if (!provByCode.TryGetValue(ew.pcode, out var pv)) continue;
+            var nameKey = $"{pv.Id}::{ew.name}";
+            if (existingWardCodes.Contains(ew.code) || existingWardNames.Contains(nameKey)) continue;
+
+            db.Wards.Add(new Ward
+            {
+                Code = ew.code,
+                Name = ew.name,
+                Kind = ew.kind,
+                ProvinceId = pv.Id,
+                MergedFrom = ew.merged,
+                OldDistrict = ew.oldDist,
+                Latitude = ew.lat,
+                Longitude = ew.lng,
+                IsRemoteOda = ew.isOda,
+                GeographyTier = ew.tier
+            });
+            existingWardCodes.Add(ew.code);
+            existingWardNames.Add(nameKey);
+            wardDirty = true;
+        }
         if (wardDirty) await db.SaveChangesAsync();
+
+        // 4. Seed BorderGatePorts
+        var existingGates = (await db.BorderGatePorts.IgnoreQueryFilters().Select(g => g.Code).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool gateDirty = false;
+        foreach (var g in Gates)
+        {
+            if (existingGates.Contains(g.code)) continue;
+            db.BorderGatePorts.Add(new BorderGatePort
+            {
+                Code = g.code,
+                CustomsCode = g.customs,
+                Name = g.name,
+                GateType = g.type,
+                BorderCountry = g.country,
+                ProvinceCode = g.pcode,
+                AvgClearanceHours = g.avgH,
+                CongestionDelayHours = g.delayH,
+                ClearanceFeeVnd = g.fee,
+                OperationalState = g.state,
+                AlternativeGateCode = g.alt,
+                IsActive = true
+            });
+            existingGates.Add(g.code);
+            gateDirty = true;
+        }
+        if (gateDirty) await db.SaveChangesAsync();
+
+        // 5. Seed FreightRateZones
+        var existingZones = (await db.FreightRateZones.IgnoreQueryFilters().Select(z => z.ZoneCode).ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool zoneDirty = false;
+        foreach (var z in Zones)
+        {
+            if (existingZones.Contains(z.code)) continue;
+            db.FreightRateZones.Add(new FreightRateZone
+            {
+                ZoneCode = z.code,
+                Name = z.name,
+                OriginRegion = z.originReg,
+                DestTier = z.tier,
+                VolumetricDivisor = z.dim,
+                BaseRateVnd = z.baseFee,
+                PerExtraKgVnd = z.extraKg,
+                FuelSurchargePct = z.baf,
+                OdaSurchargeVnd = z.oda,
+                CodFeePct = z.cod,
+                MinFeeVnd = z.minFee,
+                IsActive = true
+            });
+            existingZones.Add(z.code);
+            zoneDirty = true;
+        }
+        if (zoneDirty) await db.SaveChangesAsync();
+
+        // 6. Seed LeadTimeMatrices
+        var existingMatrix = (await db.LeadTimeMatrices.IgnoreQueryFilters()
+            .Select(m => new { m.OriginProvinceCode, m.DestProvinceCode, m.ServiceLevel, m.BorderGateCode })
+            .ToListAsync())
+            .Select(m => $"{m.OriginProvinceCode}::{m.DestProvinceCode}::{m.ServiceLevel}::{m.BorderGateCode ?? ""}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool matrixDirty = false;
+        foreach (var m in LeadTimes)
+        {
+            var key = $"{m.from}::{m.to}::{m.svc}::{m.gate ?? ""}";
+            if (existingMatrix.Contains(key)) continue;
+            db.LeadTimeMatrices.Add(new LeadTimeMatrix
+            {
+                OriginProvinceCode = m.from,
+                DestProvinceCode = m.to,
+                ServiceLevel = m.svc,
+                BorderGateCode = m.gate,
+                RoadDistanceKm = m.km,
+                TerrainFactor = m.terrain,
+                CutOffTime = m.cutoff,
+                MinHours = m.minH,
+                MaxHours = m.maxH,
+                PromisedDays = m.days,
+                SlaPenaltyPct = m.penalty,
+                IsActive = true
+            });
+            existingMatrix.Add(key);
+            matrixDirty = true;
+        }
+        if (matrixDirty) await db.SaveChangesAsync();
     }
 
     private static async Task MigrateSchemaAsync(AppDbContext db)
     {
         if (db.Database.IsNpgsql())
-        {
-            var sql = new[]
-            {
-                "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"Latitude\" double precision NULL",
-                "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"Longitude\" double precision NULL",
-                "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"AreaKm2\" double precision NULL",
-                "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"Population\" bigint NULL",
-                "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"AdminCenter\" text NULL",
-                "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"BoundaryGeoJson\" text NULL",
-                "ALTER TABLE minigeo.\"Wards\" ADD COLUMN IF NOT EXISTS \"OldDistrict\" text NULL",
-                "ALTER TABLE minigeo.\"Wards\" ADD COLUMN IF NOT EXISTS \"Latitude\" double precision NULL",
-                "ALTER TABLE minigeo.\"Wards\" ADD COLUMN IF NOT EXISTS \"Longitude\" double precision NULL"
-            };
-            foreach (var s in sql)
-            {
-                try { await db.Database.ExecuteSqlRawAsync(s); }
-                catch (Exception ex) { Console.Error.WriteLine($"[MiniGeo MigratePostgres] {ex.Message}"); }
-            }
-        }
+            await MigratePostgresAsync(db);
         else if (db.Database.IsSqlite())
+            await MigrateSqliteAsync(db);
+    }
+
+    public static async Task MigratePostgresAsync(AppDbContext db)
+    {
+        var sql = new[]
         {
-            await AddSqliteColumnIfMissing(db, "Provinces", "Latitude", "REAL NULL");
-            await AddSqliteColumnIfMissing(db, "Provinces", "Longitude", "REAL NULL");
-            await AddSqliteColumnIfMissing(db, "Provinces", "AreaKm2", "REAL NULL");
-            await AddSqliteColumnIfMissing(db, "Provinces", "Population", "INTEGER NULL");
-            await AddSqliteColumnIfMissing(db, "Provinces", "AdminCenter", "TEXT NULL");
-            await AddSqliteColumnIfMissing(db, "Provinces", "BoundaryGeoJson", "TEXT NULL");
-            await AddSqliteColumnIfMissing(db, "Wards", "OldDistrict", "TEXT NULL");
-            await AddSqliteColumnIfMissing(db, "Wards", "Latitude", "REAL NULL");
-            await AddSqliteColumnIfMissing(db, "Wards", "Longitude", "REAL NULL");
+            "CREATE SCHEMA IF NOT EXISTS minigeo",
+            @"CREATE TABLE IF NOT EXISTS minigeo.""BorderGatePorts"" (
+                ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                ""Code"" text NOT NULL,
+                ""CustomsCode"" text NOT NULL DEFAULT '',
+                ""Name"" text NOT NULL DEFAULT '',
+                ""GateType"" text NOT NULL DEFAULT 'Biên giới bộ',
+                ""BorderCountry"" text NOT NULL DEFAULT 'CN',
+                ""ProvinceCode"" text NOT NULL DEFAULT '',
+                ""AvgClearanceHours"" double precision NOT NULL DEFAULT 6.0,
+                ""CongestionDelayHours"" double precision NOT NULL DEFAULT 0.0,
+                ""ClearanceFeeVnd"" bigint NOT NULL DEFAULT 0,
+                ""OperationalState"" text NOT NULL DEFAULT 'NormalOpen',
+                ""AlternativeGateCode"" text NULL,
+                ""IsActive"" boolean NOT NULL DEFAULT TRUE
+            )",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_BorderGatePorts_Code\" ON minigeo.\"BorderGatePorts\" (\"Code\")",
+            "CREATE INDEX IF NOT EXISTS \"IX_BorderGatePorts_ProvinceCode\" ON minigeo.\"BorderGatePorts\" (\"ProvinceCode\")",
+
+            @"CREATE TABLE IF NOT EXISTS minigeo.""FreightRateZones"" (
+                ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                ""ZoneCode"" text NOT NULL,
+                ""Name"" text NOT NULL DEFAULT '',
+                ""OriginRegion"" text NOT NULL DEFAULT 'Toàn quốc',
+                ""DestTier"" text NOT NULL DEFAULT 'Nội miền',
+                ""VolumetricDivisor"" integer NOT NULL DEFAULT 5000,
+                ""BaseRateVnd"" bigint NOT NULL DEFAULT 0,
+                ""PerExtraKgVnd"" bigint NOT NULL DEFAULT 0,
+                ""FuelSurchargePct"" double precision NOT NULL DEFAULT 0.0,
+                ""OdaSurchargeVnd"" bigint NOT NULL DEFAULT 0,
+                ""CodFeePct"" double precision NOT NULL DEFAULT 0.0,
+                ""MinFeeVnd"" bigint NOT NULL DEFAULT 0,
+                ""IsActive"" boolean NOT NULL DEFAULT TRUE
+            )",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_FreightRateZones_ZoneCode\" ON minigeo.\"FreightRateZones\" (\"ZoneCode\")",
+
+            @"CREATE TABLE IF NOT EXISTS minigeo.""LeadTimeMatrices"" (
+                ""Id"" integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+                ""OriginProvinceCode"" text NOT NULL DEFAULT '',
+                ""DestProvinceCode"" text NOT NULL DEFAULT '',
+                ""ServiceLevel"" text NOT NULL DEFAULT 'Standard',
+                ""BorderGateCode"" text NULL,
+                ""RoadDistanceKm"" double precision NOT NULL DEFAULT 0.0,
+                ""TerrainFactor"" double precision NOT NULL DEFAULT 1.0,
+                ""CutOffTime"" text NOT NULL DEFAULT '16:30',
+                ""MinHours"" double precision NOT NULL DEFAULT 0.0,
+                ""MaxHours"" double precision NOT NULL DEFAULT 0.0,
+                ""PromisedDays"" integer NOT NULL DEFAULT 2,
+                ""SlaPenaltyPct"" double precision NOT NULL DEFAULT 5.0,
+                ""IsActive"" boolean NOT NULL DEFAULT TRUE
+            )",
+            "CREATE INDEX IF NOT EXISTS \"IX_LeadTimeMatrices_OriginProvinceCode_DestProvinceCode_ServiceLevel\" ON minigeo.\"LeadTimeMatrices\" (\"OriginProvinceCode\", \"DestProvinceCode\", \"ServiceLevel\")",
+
+            "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"Latitude\" double precision NULL",
+            "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"Longitude\" double precision NULL",
+            "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"AreaKm2\" double precision NULL",
+            "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"Population\" bigint NULL",
+            "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"AdminCenter\" text NULL",
+            "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"BoundaryGeoJson\" text NULL",
+            "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"TaxAuthorityCode\" text NULL",
+            "ALTER TABLE minigeo.\"Provinces\" ADD COLUMN IF NOT EXISTS \"DefaultZoneCode\" text NULL",
+
+            "ALTER TABLE minigeo.\"Wards\" ADD COLUMN IF NOT EXISTS \"OldDistrict\" text NULL",
+            "ALTER TABLE minigeo.\"Wards\" ADD COLUMN IF NOT EXISTS \"Latitude\" double precision NULL",
+            "ALTER TABLE minigeo.\"Wards\" ADD COLUMN IF NOT EXISTS \"Longitude\" double precision NULL",
+            "ALTER TABLE minigeo.\"Wards\" ADD COLUMN IF NOT EXISTS \"IsRemoteOda\" boolean NOT NULL DEFAULT FALSE",
+            "ALTER TABLE minigeo.\"Wards\" ADD COLUMN IF NOT EXISTS \"GeographyTier\" text NULL",
+
+            "ALTER TABLE minigeo.\"OldProvinces\" ADD COLUMN IF NOT EXISTS \"OldCode\" text NOT NULL DEFAULT ''",
+
+            "ALTER TABLE minigeo.\"BorderGatePorts\" ADD COLUMN IF NOT EXISTS \"CustomsCode\" text NOT NULL DEFAULT ''",
+            "ALTER TABLE minigeo.\"BorderGatePorts\" ADD COLUMN IF NOT EXISTS \"CongestionDelayHours\" double precision NOT NULL DEFAULT 0.0",
+            "ALTER TABLE minigeo.\"BorderGatePorts\" ADD COLUMN IF NOT EXISTS \"ClearanceFeeVnd\" bigint NOT NULL DEFAULT 0",
+            "ALTER TABLE minigeo.\"BorderGatePorts\" ADD COLUMN IF NOT EXISTS \"OperationalState\" text NOT NULL DEFAULT 'NormalOpen'",
+            "ALTER TABLE minigeo.\"BorderGatePorts\" ADD COLUMN IF NOT EXISTS \"AlternativeGateCode\" text NULL",
+            "ALTER TABLE minigeo.\"BorderGatePorts\" ADD COLUMN IF NOT EXISTS \"IsActive\" boolean NOT NULL DEFAULT TRUE",
+
+            "ALTER TABLE minigeo.\"FreightRateZones\" ADD COLUMN IF NOT EXISTS \"OdaSurchargeVnd\" bigint NOT NULL DEFAULT 0",
+            "ALTER TABLE minigeo.\"FreightRateZones\" ADD COLUMN IF NOT EXISTS \"CodFeePct\" double precision NOT NULL DEFAULT 0.0",
+            "ALTER TABLE minigeo.\"FreightRateZones\" ADD COLUMN IF NOT EXISTS \"MinFeeVnd\" bigint NOT NULL DEFAULT 0",
+            "ALTER TABLE minigeo.\"FreightRateZones\" ADD COLUMN IF NOT EXISTS \"IsActive\" boolean NOT NULL DEFAULT TRUE",
+
+            "ALTER TABLE minigeo.\"LeadTimeMatrices\" ADD COLUMN IF NOT EXISTS \"BorderGateCode\" text NULL",
+            "ALTER TABLE minigeo.\"LeadTimeMatrices\" ADD COLUMN IF NOT EXISTS \"TerrainFactor\" double precision NOT NULL DEFAULT 1.0",
+            "ALTER TABLE minigeo.\"LeadTimeMatrices\" ADD COLUMN IF NOT EXISTS \"CutOffTime\" text NOT NULL DEFAULT '16:30'",
+            "ALTER TABLE minigeo.\"LeadTimeMatrices\" ADD COLUMN IF NOT EXISTS \"SlaPenaltyPct\" double precision NOT NULL DEFAULT 5.0",
+            "ALTER TABLE minigeo.\"LeadTimeMatrices\" ADD COLUMN IF NOT EXISTS \"IsActive\" boolean NOT NULL DEFAULT TRUE"
+        };
+        foreach (var s in sql)
+        {
+            try { await db.Database.ExecuteSqlRawAsync(s); }
+            catch (Exception ex) { Console.Error.WriteLine($"[MiniGeo MigratePostgres] {ex.Message}"); }
         }
     }
 
+    private static async Task MigrateSqliteAsync(AppDbContext db)
+    {
+        var ddl = new[]
+        {
+            @"CREATE TABLE IF NOT EXISTS ""BorderGatePorts"" (
+                ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_BorderGatePorts"" PRIMARY KEY AUTOINCREMENT,
+                ""Code"" TEXT NOT NULL,
+                ""CustomsCode"" TEXT NOT NULL DEFAULT '',
+                ""Name"" TEXT NOT NULL DEFAULT '',
+                ""GateType"" TEXT NOT NULL DEFAULT 'Biên giới bộ',
+                ""BorderCountry"" TEXT NOT NULL DEFAULT 'CN',
+                ""ProvinceCode"" TEXT NOT NULL DEFAULT '',
+                ""AvgClearanceHours"" REAL NOT NULL DEFAULT 6.0,
+                ""CongestionDelayHours"" REAL NOT NULL DEFAULT 0.0,
+                ""ClearanceFeeVnd"" INTEGER NOT NULL DEFAULT 0,
+                ""OperationalState"" TEXT NOT NULL DEFAULT 'NormalOpen',
+                ""AlternativeGateCode"" TEXT NULL,
+                ""IsActive"" INTEGER NOT NULL DEFAULT 1
+            )",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_BorderGatePorts_Code\" ON \"BorderGatePorts\" (\"Code\")",
+            "CREATE INDEX IF NOT EXISTS \"IX_BorderGatePorts_ProvinceCode\" ON \"BorderGatePorts\" (\"ProvinceCode\")",
+
+            @"CREATE TABLE IF NOT EXISTS ""FreightRateZones"" (
+                ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_FreightRateZones"" PRIMARY KEY AUTOINCREMENT,
+                ""ZoneCode"" TEXT NOT NULL,
+                ""Name"" TEXT NOT NULL DEFAULT '',
+                ""OriginRegion"" TEXT NOT NULL DEFAULT 'Toàn quốc',
+                ""DestTier"" TEXT NOT NULL DEFAULT 'Nội miền',
+                ""VolumetricDivisor"" INTEGER NOT NULL DEFAULT 5000,
+                ""BaseRateVnd"" INTEGER NOT NULL DEFAULT 0,
+                ""PerExtraKgVnd"" INTEGER NOT NULL DEFAULT 0,
+                ""FuelSurchargePct"" REAL NOT NULL DEFAULT 0.0,
+                ""OdaSurchargeVnd"" INTEGER NOT NULL DEFAULT 0,
+                ""CodFeePct"" REAL NOT NULL DEFAULT 0.0,
+                ""MinFeeVnd"" INTEGER NOT NULL DEFAULT 0,
+                ""IsActive"" INTEGER NOT NULL DEFAULT 1
+            )",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_FreightRateZones_ZoneCode\" ON \"FreightRateZones\" (\"ZoneCode\")",
+
+            @"CREATE TABLE IF NOT EXISTS ""LeadTimeMatrices"" (
+                ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_LeadTimeMatrices"" PRIMARY KEY AUTOINCREMENT,
+                ""OriginProvinceCode"" TEXT NOT NULL DEFAULT '',
+                ""DestProvinceCode"" TEXT NOT NULL DEFAULT '',
+                ""ServiceLevel"" TEXT NOT NULL DEFAULT 'Standard',
+                ""BorderGateCode"" TEXT NULL,
+                ""RoadDistanceKm"" REAL NOT NULL DEFAULT 0.0,
+                ""TerrainFactor"" REAL NOT NULL DEFAULT 1.0,
+                ""CutOffTime"" TEXT NOT NULL DEFAULT '16:30',
+                ""MinHours"" REAL NOT NULL DEFAULT 0.0,
+                ""MaxHours"" REAL NOT NULL DEFAULT 0.0,
+                ""PromisedDays"" INTEGER NOT NULL DEFAULT 2,
+                ""SlaPenaltyPct"" REAL NOT NULL DEFAULT 5.0,
+                ""IsActive"" INTEGER NOT NULL DEFAULT 1
+            )",
+            "CREATE INDEX IF NOT EXISTS \"IX_LeadTimeMatrices_OriginProvinceCode_DestProvinceCode_ServiceLevel\" ON \"LeadTimeMatrices\" (\"OriginProvinceCode\", \"DestProvinceCode\", \"ServiceLevel\")"
+        };
+        foreach (var s in ddl)
+            await db.Database.ExecuteSqlRawAsync(s);
+
+        await AddSqliteColumnIfMissing(db, "Provinces", "Latitude", "REAL NULL");
+        await AddSqliteColumnIfMissing(db, "Provinces", "Longitude", "REAL NULL");
+        await AddSqliteColumnIfMissing(db, "Provinces", "AreaKm2", "REAL NULL");
+        await AddSqliteColumnIfMissing(db, "Provinces", "Population", "INTEGER NULL");
+        await AddSqliteColumnIfMissing(db, "Provinces", "AdminCenter", "TEXT NULL");
+        await AddSqliteColumnIfMissing(db, "Provinces", "BoundaryGeoJson", "TEXT NULL");
+        await AddSqliteColumnIfMissing(db, "Provinces", "TaxAuthorityCode", "TEXT NULL");
+        await AddSqliteColumnIfMissing(db, "Provinces", "DefaultZoneCode", "TEXT NULL");
+        await AddSqliteColumnIfMissing(db, "Wards", "OldDistrict", "TEXT NULL");
+        await AddSqliteColumnIfMissing(db, "Wards", "Latitude", "REAL NULL");
+        await AddSqliteColumnIfMissing(db, "Wards", "Longitude", "REAL NULL");
+        await AddSqliteColumnIfMissing(db, "Wards", "IsRemoteOda", "INTEGER NOT NULL DEFAULT 0");
+        await AddSqliteColumnIfMissing(db, "Wards", "GeographyTier", "TEXT NULL");
+        await AddSqliteColumnIfMissing(db, "OldProvinces", "OldCode", "TEXT NOT NULL DEFAULT ''");
+        await AddSqliteColumnIfMissing(db, "BorderGatePorts", "CongestionDelayHours", "REAL NOT NULL DEFAULT 0.0");
+        await AddSqliteColumnIfMissing(db, "BorderGatePorts", "ClearanceFeeVnd", "INTEGER NOT NULL DEFAULT 0");
+        await AddSqliteColumnIfMissing(db, "BorderGatePorts", "OperationalState", "TEXT NOT NULL DEFAULT 'NormalOpen'");
+        await AddSqliteColumnIfMissing(db, "BorderGatePorts", "AlternativeGateCode", "TEXT NULL");
+        await AddSqliteColumnIfMissing(db, "BorderGatePorts", "IsActive", "INTEGER NOT NULL DEFAULT 1");
+        await AddSqliteColumnIfMissing(db, "FreightRateZones", "OdaSurchargeVnd", "INTEGER NOT NULL DEFAULT 0");
+        await AddSqliteColumnIfMissing(db, "FreightRateZones", "CodFeePct", "REAL NOT NULL DEFAULT 0.0");
+        await AddSqliteColumnIfMissing(db, "FreightRateZones", "MinFeeVnd", "INTEGER NOT NULL DEFAULT 0");
+        await AddSqliteColumnIfMissing(db, "FreightRateZones", "IsActive", "INTEGER NOT NULL DEFAULT 1");
+        await AddSqliteColumnIfMissing(db, "LeadTimeMatrices", "BorderGateCode", "TEXT NULL");
+        await AddSqliteColumnIfMissing(db, "LeadTimeMatrices", "TerrainFactor", "REAL NOT NULL DEFAULT 1.0");
+        await AddSqliteColumnIfMissing(db, "LeadTimeMatrices", "CutOffTime", "TEXT NOT NULL DEFAULT '16:30'");
+        await AddSqliteColumnIfMissing(db, "LeadTimeMatrices", "SlaPenaltyPct", "REAL NOT NULL DEFAULT 5.0");
+        await AddSqliteColumnIfMissing(db, "LeadTimeMatrices", "IsActive", "INTEGER NOT NULL DEFAULT 1");
+    }
+
+    private static bool IsSafeIdent(string s) => !string.IsNullOrEmpty(s) && s.All(c => char.IsLetterOrDigit(c) || c == '_');
+
     private static async Task AddSqliteColumnIfMissing(AppDbContext db, string table, string col, string def)
     {
+        if (!IsSafeIdent(table) || !IsSafeIdent(col)) throw new ArgumentException("Invalid SQLite identifier.");
         var conn = db.Database.GetDbConnection();
         if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
         using var cmd = conn.CreateCommand();
@@ -301,6 +719,10 @@ public static class Seeder
             }
         }
         if (!exists)
+        {
+#pragma warning disable EF1002
             await db.Database.ExecuteSqlRawAsync($"ALTER TABLE \"{table}\" ADD COLUMN \"{col}\" {def};");
+#pragma warning restore EF1002
+        }
     }
 }

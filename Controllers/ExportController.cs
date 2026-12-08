@@ -5,7 +5,7 @@ namespace MiniGeo.Controllers;
 
 [ApiController]
 [Route("api/v1/export")]
-public class ExportController(IGeoExportService exportSvc) : ControllerBase
+public class ExportController(IGeoExportService exportSvc, ILogisticsService logistics) : ControllerBase
 {
     [HttpGet("geo.xlsx")]
     public async Task<IActionResult> ExportExcel([FromQuery] string? region = null)
@@ -20,5 +20,60 @@ public class ExportController(IGeoExportService exportSvc) : ControllerBase
     {
         var bytes = await exportSvc.ExportPdfAsync(region);
         return File(bytes, "application/pdf", $"MiniGeo-DiaGioi-{DateTime.Today:yyyyMMdd}.pdf");
+    }
+
+    [HttpGet("logistics-matrix.xlsx")]
+    public async Task<IActionResult> ExportLogisticsExcel()
+    {
+        var bytes = await exportSvc.ExportLogisticsMatrixExcelAsync();
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"MiniGeo-LogisticsMatrix-{DateTime.Today:yyyyMMdd}.xlsx");
+    }
+
+    [HttpGet("logistics-matrix.pdf")]
+    public async Task<IActionResult> ExportLogisticsPdf()
+    {
+        var bytes = await exportSvc.ExportLogisticsMatrixPdfAsync();
+        return File(bytes, "application/pdf", $"MiniGeo-LogisticsMatrix-{DateTime.Today:yyyyMMdd}.pdf");
+    }
+
+    [HttpGet("estimate-quote.xlsx")]
+    public async Task<IActionResult> ExportEstimateQuoteExcel(
+        [FromQuery] string origin = "20",
+        [FromQuery] string dest = "79",
+        [FromQuery] string? ward = null,
+        [FromQuery] string? gate = null,
+        [FromQuery] string service = "Standard",
+        [FromQuery] double weight = 10,
+        [FromQuery] double l = 40,
+        [FromQuery] double w = 30,
+        [FromQuery] double h = 25,
+        [FromQuery] long cod = 0)
+    {
+        var est = await logistics.EstimateAsync(new FreightEstimateRequest(origin, dest, ward, gate, service, weight, l, w, h, cod));
+        if (!est.Ok) return BadRequest(new { error = est.Error });
+        var bytes = exportSvc.ExportEstimateQuoteExcel(est);
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"MiniGeo-BaoGia-{origin}-{dest}-{DateTime.Today:yyyyMMdd}.xlsx");
+    }
+
+    [HttpGet("estimate-quote.pdf")]
+    public async Task<IActionResult> ExportEstimateQuotePdf(
+        [FromQuery] string origin = "20",
+        [FromQuery] string dest = "79",
+        [FromQuery] string? ward = null,
+        [FromQuery] string? gate = null,
+        [FromQuery] string service = "Standard",
+        [FromQuery] double weight = 10,
+        [FromQuery] double l = 40,
+        [FromQuery] double w = 30,
+        [FromQuery] double h = 25,
+        [FromQuery] long cod = 0)
+    {
+        var est = await logistics.EstimateAsync(new FreightEstimateRequest(origin, dest, ward, gate, service, weight, l, w, h, cod));
+        if (!est.Ok) return BadRequest(new { error = est.Error });
+        var bytes = exportSvc.ExportEstimateQuotePdf(est);
+        return File(bytes, "application/pdf",
+            $"MiniGeo-BaoGia-{origin}-{dest}-{DateTime.Today:yyyyMMdd}.pdf");
     }
 }

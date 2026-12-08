@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MiniGeo.Data;
@@ -6,10 +8,18 @@ using MiniGeo.Models;
 namespace MiniGeo.Services;
 
 public record SearchHit(string Type, string Name, string Detail, string? Code);
-public record ConvertResult(bool ok, string msg, string? oldName, string? newProvince, string? kind, string? region);
+public record ConvertResult(bool ok, string msg, string? oldName, string? newProvince, string? kind, string? region,
+    string? oldCode = null, string? newCode = null, string? adminCenter = null, string? taxAuthorityCode = null,
+    string? defaultZoneCode = null, string? mergedFrom = null);
 public record GeoDash(int Provinces, int Cities, int Wards, int OldMapped, List<Province> ByRegionSample);
 public record DistanceResult(bool Ok, string? Error, string? FromCode, string? FromName, double FromLat, double FromLng, string? ToCode, string? ToName, double ToLat, double ToLng, double DistanceKm, string Bearing, double EstimatedHours);
-public record AddressLookupResult(bool Ok, string Input, string? CanonicalAddress, string? Country, string? Region, string? ProvinceCode, string? ProvinceName, string? WardName, string? OldDistrict, string? Note, double? Latitude, double? Longitude);
+public record AddressLookupResult(bool Ok, string Input, string? CanonicalAddress, string? Country, string? Region, string? ProvinceCode, string? ProvinceName, string? WardName, string? OldDistrict, string? Note, double? Latitude, double? Longitude,
+    double ConfidenceScore = 0.0, string? TaxAuthorityCode = null, string? DefaultZoneCode = null);
+
+public record WardDirectoryDto(string Code, string Name, string Kind, string ProvinceCode, string ProvinceName, string Region, string? OldDistrict, string? MergedFrom, double? Latitude, double? Longitude, bool IsRemoteOda, string? GeographyTier);
+public record PagedResult<T>(List<T> Items, int Total, int Page, int PageSize, int TotalPages);
+public record BatchLookupItem(string Input, bool Ok, double ConfidenceScore, string? CanonicalAddress, string? ProvinceCode, string? ProvinceName, string? TaxAuthorityCode, string? DefaultZoneCode, string? WardName, string? OldDistrict, string? Note);
+public record BatchLookupResponse(int Total, int MatchedCount, double AvgConfidence, List<BatchLookupItem> Results);
 
 public interface IGeoService
 {
@@ -23,10 +33,35 @@ public interface IGeoService
     Task<DistanceResult> DistanceAsync(string fromCode, string toCode);
     Task<object?> BoundaryAsync(string code);
     Task<AddressLookupResult> LookupAddressAsync(string rawAddress);
+    Task<PagedResult<WardDirectoryDto>> WardsAsync(string? provinceCode, string? kind, string? q, int page = 1, int pageSize = 15);
+    Task<List<object>> ResolveOldToNewListAsync(string? q);
+    Task<object?> ResolveNewToOldAsync(string provinceCode);
+    Task<BatchLookupResponse> LookupBatchAsync(IEnumerable<string> addresses);
 }
 
 public class GeoService(AppDbContext db) : IGeoService
 {
+    public static string FoldVietnamese(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return "";
+        var normalized = input.Trim().Replace('đ', 'd').Replace('Đ', 'D').Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(normalized.Length);
+        foreach (var ch in normalized)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
+                sb.Append(char.ToLowerInvariant(ch));
+        }
+        return sb.ToString().Normalize(NormalizationForm.FormC);
+    }
+
+    private static string StripPrefix(string? input) =>
+        (input ?? "")
+            .Replace("Tỉnh ", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("Thành phố ", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("TP.", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("TP ", "", StringComparison.OrdinalIgnoreCase)
+            .Trim();
+
     public Task<List<Province>> ProvincesAsync(string? region)
     {
         var q = db.Provinces.Include(p => p.Wards).AsQueryable();
@@ -36,6 +71,43 @@ public class GeoService(AppDbContext db) : IGeoService
 
     public Task<Province?> GetProvinceAsync(string code) =>
         db.Provinces.Include(p => p.Wards).Include(p => p.OldUnits).FirstOrDefaultAsync(p => p.Code == code);
+
+    public async Task<PagedResult<WardDirectoryDto>> WardsAsync(string? provinceCode, string? kind, string? q, int page = 1, int pageSize = 15)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 200);
+
+        var query = db.Wards.AsNoTracking().Include(w => w.Province).AsQueryable();
+        if (!string.IsNullOrWhiteSpace(provinceCode))
+            query = query.Where(w => w.Province != null && w.Province.Code == provinceCode.Trim());
+        if (!string.IsNullOrWhiteSpace(kind))
+            query = query.Where(w => w.Kind == kind.Trim());
+
+        var rows = await query.OrderBy(w => w.Province!.Code).ThenBy(w => w.Name).ToListAsync();
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var fq = FoldVietnamese(q);
+            rows = rows.Where(w =>
+                FoldVietnamese(w.Code).Contains(fq) ||
+                FoldVietnamese(w.Name).Contains(fq) ||
+                FoldVietnamese(w.OldDistrict).Contains(fq) ||
+                FoldVietnamese(w.MergedFrom).Contains(fq) ||
+                FoldVietnamese(w.Province?.Name).Contains(fq) ||
+                FoldVietnamese(w.GeographyTier).Contains(fq)).ToList();
+        }
+
+        var total = rows.Count;
+        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
+        page = Math.Min(page, totalPages);
+        var items = rows.Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(w => new WardDirectoryDto(
+                w.Code, w.Name, w.Kind,
+                w.Province?.Code ?? "", w.Province?.Name ?? "", w.Province?.Region ?? "",
+                w.OldDistrict, w.MergedFrom, w.Latitude, w.Longitude, w.IsRemoteOda, w.GeographyTier))
+            .ToList();
+
+        return new PagedResult<WardDirectoryDto>(items, total, page, pageSize, totalPages);
+    }
 
     public async Task<List<SearchHit>> SearchAsync(string q)
     {
@@ -47,33 +119,98 @@ public class GeoService(AppDbContext db) : IGeoService
             hits.Add(new SearchHit("Tỉnh/TP", p.Name, $"{p.Kind} · Vùng {p.Region}", p.Code));
         foreach (var w in await db.Wards.Include(x => x.Province).Where(w => EF.Functions.Like(w.Name, pat) || (w.OldDistrict != null && EF.Functions.Like(w.OldDistrict, pat))).Take(12).ToListAsync())
             hits.Add(new SearchHit("Phường/Xã", w.Name, $"{w.Kind} · {w.Province?.Name}" + (w.OldDistrict != null ? $" (trước: {w.OldDistrict})" : ""), w.Province?.Code));
-        foreach (var o in await db.OldProvinces.Include(x => x.NewProvince).Where(o => EF.Functions.Like(o.OldName, pat)).Take(12).ToListAsync())
+        foreach (var o in await db.OldProvinces.Include(x => x.NewProvince).Where(o => EF.Functions.Like(o.OldName, pat) || EF.Functions.Like(o.OldCode, pat)).Take(12).ToListAsync())
             if (!string.Equals(o.OldName, o.NewProvince?.Name, StringComparison.OrdinalIgnoreCase))
-                hits.Add(new SearchHit("Tỉnh cũ", o.OldName, $"→ nay thuộc {o.NewProvince?.Name}", o.NewProvince?.Code));
+                hits.Add(new SearchHit("Tỉnh cũ", $"{o.OldName} ({o.OldCode})", $"→ nay thuộc {o.NewProvince?.Name}", o.NewProvince?.Code));
         return hits;
     }
 
-    // Chuyển đổi tên tỉnh CŨ → đơn vị MỚI sau sáp nhập.
+    // Chuyển đổi tên/mã tỉnh CŨ → đơn vị MỚI sau sáp nhập 2025.
     public async Task<ConvertResult> ConvertAsync(string oldProvince)
     {
         oldProvince = (oldProvince ?? "").Trim();
-        if (oldProvince.Length < 1) return new(false, "Nhập tên tỉnh/thành cũ.", null, null, null, null);
-        var norm = oldProvince.Replace("Tỉnh ", "", StringComparison.OrdinalIgnoreCase)
-            .Replace("Thành phố ", "", StringComparison.OrdinalIgnoreCase)
-            .Replace("TP.", "", StringComparison.OrdinalIgnoreCase)
-            .Replace("TP ", "", StringComparison.OrdinalIgnoreCase).Trim();
-        var pat = $"%{norm}%";
-        var all = await db.OldProvinces.Include(x => x.NewProvince).Where(x => EF.Functions.Like(x.OldName, pat)).ToListAsync();
-        var o = all.FirstOrDefault(x => string.Equals(x.OldName, norm, StringComparison.OrdinalIgnoreCase))
-             ?? all.FirstOrDefault()
-             ?? (await db.OldProvinces.Include(x => x.NewProvince).ToListAsync())
-                 .FirstOrDefault(x => norm.Contains(x.OldName, StringComparison.OrdinalIgnoreCase));
+        if (oldProvince.Length < 1) return new(false, "Nhập tên hoặc mã tỉnh/thành cũ.", null, null, null, null);
+        var norm = StripPrefix(oldProvince);
+        var fold = FoldVietnamese(norm);
+
+        var allOlds = await db.OldProvinces.Include(x => x.NewProvince).ToListAsync();
+        var o = allOlds.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.OldCode) && string.Equals(x.OldCode, norm, StringComparison.OrdinalIgnoreCase))
+             ?? allOlds.FirstOrDefault(x => string.Equals(x.OldName, norm, StringComparison.OrdinalIgnoreCase))
+             ?? allOlds.FirstOrDefault(x => FoldVietnamese(x.OldName) == fold)
+             ?? allOlds.FirstOrDefault(x => FoldVietnamese(x.OldName).Contains(fold, StringComparison.Ordinal))
+             ?? allOlds.FirstOrDefault(x => fold.Contains(FoldVietnamese(x.OldName), StringComparison.Ordinal));
+
         if (o?.NewProvince == null) return new(false, $"Không tìm thấy tỉnh cũ \"{oldProvince}\".", oldProvince, null, null, null);
         var np = o.NewProvince;
-        var msg = string.Equals(o.OldName, np.Name, StringComparison.OrdinalIgnoreCase)
-            ? "Đơn vị giữ nguyên sau sáp nhập."
-            : $"Đã sáp nhập vào {np.Name}.";
-        return new(true, msg, o.OldName, np.Name, np.Kind, np.Region);
+        var msg = string.Equals(o.OldName, np.Name, StringComparison.OrdinalIgnoreCase) || string.Equals(o.OldName, "TP.HCM", StringComparison.OrdinalIgnoreCase) && np.Code == "79"
+            ? "Đơn vị giữ nguyên hoặc mở rộng trung tâm sau sáp nhập 2025."
+            : $"Đã sáp nhập vào {np.Name} (Mã {np.Code}).";
+        return new(true, msg, o.OldName, np.Name, np.Kind, np.Region, o.OldCode, np.Code, np.AdminCenter, np.TaxAuthorityCode, np.DefaultZoneCode, np.MergedFrom);
+    }
+
+    public async Task<List<object>> ResolveOldToNewListAsync(string? q)
+    {
+        var fq = FoldVietnamese(StripPrefix(q));
+        var olds = await db.OldProvinces.AsNoTracking()
+            .Include(o => o.NewProvince)!.ThenInclude(p => p!.Wards)
+            .Include(o => o.NewProvince)!.ThenInclude(p => p!.OldUnits)
+            .OrderBy(o => o.OldCode).ThenBy(o => o.OldName)
+            .ToListAsync();
+
+        if (!string.IsNullOrWhiteSpace(fq))
+        {
+            olds = olds.Where(o =>
+                FoldVietnamese(o.OldCode).Contains(fq) ||
+                FoldVietnamese(o.OldName).Contains(fq) ||
+                FoldVietnamese(o.NewProvince?.Name).Contains(fq) ||
+                FoldVietnamese(o.NewProvince?.Code).Contains(fq)).ToList();
+        }
+
+        return olds.Select(o => new
+        {
+            o.Id,
+            o.OldCode,
+            o.OldName,
+            newCode = o.NewProvince?.Code ?? "",
+            newProvince = o.NewProvince?.Name ?? "",
+            kind = o.NewProvince?.Kind ?? "",
+            region = o.NewProvince?.Region ?? "",
+            adminCenter = o.NewProvince?.AdminCenter,
+            taxAuthorityCode = o.NewProvince?.TaxAuthorityCode,
+            defaultZoneCode = o.NewProvince?.DefaultZoneCode,
+            mergedFrom = o.NewProvince?.MergedFrom,
+            isMerged = o.NewProvince != null && o.NewProvince.OldUnits.Count > 1,
+            wardsCount = o.NewProvince?.Wards.Count ?? 0,
+            siblings = o.NewProvince?.OldUnits.Select(u => new { u.OldCode, u.OldName }).OrderBy(u => u.OldCode).ToList(),
+            wards = o.NewProvince?.Wards.OrderBy(w => w.Name).Take(12).Select(w => new { w.Code, w.Name, w.Kind, w.OldDistrict }).ToList()
+        }).Cast<object>().ToList();
+    }
+
+    public async Task<object?> ResolveNewToOldAsync(string provinceCode)
+    {
+        var p = await db.Provinces.AsNoTracking()
+            .Include(x => x.Wards)
+            .Include(x => x.OldUnits)
+            .FirstOrDefaultAsync(x => x.Code == provinceCode.Trim());
+        if (p == null) return null;
+
+        return new
+        {
+            p.Code,
+            p.Name,
+            p.Kind,
+            p.Region,
+            p.AdminCenter,
+            p.TaxAuthorityCode,
+            p.DefaultZoneCode,
+            p.AreaKm2,
+            p.Population,
+            p.MergedFrom,
+            predecessors = p.OldUnits.OrderBy(o => o.OldCode).ThenBy(o => o.OldName)
+                .Select(o => new { o.OldCode, o.OldName, isSameName = string.Equals(o.OldName, p.Name, StringComparison.OrdinalIgnoreCase) }),
+            wards = p.Wards.OrderBy(w => w.Name)
+                .Select(w => new { w.Code, w.Name, w.Kind, w.OldDistrict, w.MergedFrom, w.IsRemoteOda, w.GeographyTier })
+        };
     }
 
     public async Task<GeoDash> DashboardAsync()
@@ -102,17 +239,20 @@ public class GeoService(AppDbContext db) : IGeoService
                 p.Code,
                 p.Name,
                 p.Kind,
+                p.Region,
                 p.AdminCenter,
+                p.TaxAuthorityCode,
+                p.DefaultZoneCode,
                 p.Latitude,
                 p.Longitude,
                 p.AreaKm2,
                 p.Population,
                 p.MergedFrom,
                 wardsCount = p.Wards.Count,
-                oldUnits = p.OldUnits.Select(o => o.OldName).ToList(),
+                oldUnits = p.OldUnits.OrderBy(o => o.OldCode).Select(o => string.IsNullOrWhiteSpace(o.OldCode) ? o.OldName : $"{o.OldName} ({o.OldCode})").ToList(),
                 wards = p.Wards.OrderBy(w => w.Name).Select(w => new
                 {
-                    w.Code, w.Name, w.Kind, w.OldDistrict, w.MergedFrom, w.Latitude, w.Longitude
+                    w.Code, w.Name, w.Kind, w.OldDistrict, w.MergedFrom, w.Latitude, w.Longitude, w.IsRemoteOda, w.GeographyTier
                 }).ToList()
             }).ToList()
         }).ToList();
@@ -132,12 +272,11 @@ public class GeoService(AppDbContext db) : IGeoService
     {
         q = (q ?? "").Trim();
         if (q.Length < 1) return new();
-        var pat = $"%{q}%";
+        var fq = FoldVietnamese(q);
         var res = new List<object>();
 
-        var provs = await db.Provinces.Where(p => EF.Functions.Like(p.Name, pat) || EF.Functions.Like(p.Code, pat))
-            .OrderBy(p => p.Name).Take(limit).ToListAsync();
-        foreach (var p in provs)
+        var provs = await db.Provinces.AsNoTracking().OrderBy(p => p.Name).ToListAsync();
+        foreach (var p in provs.Where(p => FoldVietnamese(p.Name).Contains(fq) || FoldVietnamese(p.Code).Contains(fq)).Take(limit))
         {
             res.Add(new
             {
@@ -151,10 +290,8 @@ public class GeoService(AppDbContext db) : IGeoService
             });
         }
 
-        var wards = await db.Wards.Include(w => w.Province)
-            .Where(w => EF.Functions.Like(w.Name, pat) || (w.OldDistrict != null && EF.Functions.Like(w.OldDistrict, pat)))
-            .OrderBy(w => w.Name).Take(limit).ToListAsync();
-        foreach (var w in wards)
+        var wards = await db.Wards.AsNoTracking().Include(w => w.Province).OrderBy(w => w.Name).ToListAsync();
+        foreach (var w in wards.Where(w => FoldVietnamese(w.Name).Contains(fq) || FoldVietnamese(w.OldDistrict).Contains(fq)).Take(limit))
         {
             res.Add(new
             {
@@ -169,9 +306,8 @@ public class GeoService(AppDbContext db) : IGeoService
             });
         }
 
-        var olds = await db.OldProvinces.Include(o => o.NewProvince)
-            .Where(o => EF.Functions.Like(o.OldName, pat)).Take(limit).ToListAsync();
-        foreach (var o in olds)
+        var olds = await db.OldProvinces.AsNoTracking().Include(o => o.NewProvince).ToListAsync();
+        foreach (var o in olds.Where(o => FoldVietnamese(o.OldName).Contains(fq) || FoldVietnamese(o.OldCode).Contains(fq)).Take(limit))
         {
             if (o.NewProvince == null) continue;
             if (string.Equals(o.OldName, o.NewProvince.Name, StringComparison.OrdinalIgnoreCase)) continue;
@@ -179,7 +315,7 @@ public class GeoService(AppDbContext db) : IGeoService
             {
                 level = "OldProvince",
                 code = o.NewProvince.Code,
-                label = $"{o.OldName} (cũ)",
+                label = $"{o.OldName} ({o.OldCode} cũ)",
                 fullAddress = $"{o.NewProvince.Name}, Việt Nam",
                 subLabel = $"Sáp nhập → {o.NewProvince.Name}",
                 lat = o.NewProvince.Latitude,
@@ -210,7 +346,6 @@ public class GeoService(AppDbContext db) : IGeoService
                  * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
         double km = Math.Round(R * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a)), 1);
 
-        // Tính phương vị (Bearing)
         double y = Math.Sin(dLon) * Math.Cos(lat2 * Math.PI / 180.0);
         double x = Math.Cos(lat1 * Math.PI / 180.0) * Math.Sin(lat2 * Math.PI / 180.0)
                  - Math.Sin(lat1 * Math.PI / 180.0) * Math.Cos(lat2 * Math.PI / 180.0) * Math.Cos(dLon);
@@ -236,6 +371,8 @@ public class GeoService(AppDbContext db) : IGeoService
             p.Kind,
             p.Region,
             p.AdminCenter,
+            p.TaxAuthorityCode,
+            p.DefaultZoneCode,
             p.AreaKm2,
             p.Population,
             centroid = new { lat = p.Latitude, lng = p.Longitude },
@@ -246,62 +383,119 @@ public class GeoService(AppDbContext db) : IGeoService
 
     public async Task<AddressLookupResult> LookupAddressAsync(string rawAddress)
     {
+        var provinces = await db.Provinces.AsNoTracking().ToListAsync();
+        var oldUnits = await db.OldProvinces.AsNoTracking().Include(x => x.NewProvince).ToListAsync();
+        var wards = await db.Wards.AsNoTracking().Include(x => x.Province).ToListAsync();
+        return LookupAddressCore(rawAddress, provinces, oldUnits, wards);
+    }
+
+    public async Task<BatchLookupResponse> LookupBatchAsync(IEnumerable<string> addresses)
+    {
+        var list = (addresses ?? Array.Empty<string>())
+            .Select(a => (a ?? "").Trim())
+            .Where(a => a.Length > 0)
+            .Take(500)
+            .ToList();
+
+        var provinces = await db.Provinces.AsNoTracking().ToListAsync();
+        var oldUnits = await db.OldProvinces.AsNoTracking().Include(x => x.NewProvince).ToListAsync();
+        var wards = await db.Wards.AsNoTracking().Include(x => x.Province).ToListAsync();
+
+        var results = list.Select(addr =>
+        {
+            var r = LookupAddressCore(addr, provinces, oldUnits, wards);
+            return new BatchLookupItem(
+                addr, r.Ok, r.ConfidenceScore, r.CanonicalAddress,
+                r.ProvinceCode, r.ProvinceName, r.TaxAuthorityCode, r.DefaultZoneCode,
+                r.WardName, r.OldDistrict, r.Note);
+        }).ToList();
+
+        var matched = results.Count(r => r.Ok);
+        var avgConf = results.Count > 0 ? Math.Round(results.Average(r => r.ConfidenceScore), 2) : 0.0;
+        return new BatchLookupResponse(results.Count, matched, avgConf, results);
+    }
+
+    private static AddressLookupResult LookupAddressCore(string rawAddress, List<Province> provinces, List<OldProvince> oldUnits, List<Ward> wards)
+    {
         var input = (rawAddress ?? "").Trim();
         if (string.IsNullOrWhiteSpace(input))
-            return new(false, "", null, "Việt Nam", null, null, null, null, null, "Cần nhập chuỗi địa chỉ cần chuẩn hóa.", null, null);
+            return new(false, "", null, "Việt Nam", null, null, null, null, null, "Cần nhập chuỗi địa chỉ cần chuẩn hóa.", null, null, 0.0);
 
         var parts = input.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var provinces = await db.Provinces.ToListAsync();
-        var oldUnits = await db.OldProvinces.Include(x => x.NewProvince).ToListAsync();
-        var wards = await db.Wards.Include(x => x.Province).ToListAsync();
+        var foldInput = FoldVietnamese(input);
 
         Province? matchedProvince = null;
         string? note = null;
+        double confidence = 0.0;
+        bool viaOldProvince = false;
 
-        // Ưu tiên khớp từ phần cuối (Tỉnh/TP) hoặc toàn chuỗi
         for (int i = parts.Length - 1; i >= 0 && matchedProvince == null; i--)
         {
-            var token = parts[i].Replace("Tỉnh ", "", StringComparison.OrdinalIgnoreCase)
-                .Replace("Thành phố ", "", StringComparison.OrdinalIgnoreCase)
-                .Replace("TP.", "", StringComparison.OrdinalIgnoreCase)
-                .Replace("TP ", "", StringComparison.OrdinalIgnoreCase).Trim();
+            var token = StripPrefix(parts[i]);
+            var foldToken = FoldVietnamese(token);
+            var foldPart = FoldVietnamese(parts[i]);
+
             matchedProvince = provinces.FirstOrDefault(p =>
-                string.Equals(p.Name, parts[i], StringComparison.OrdinalIgnoreCase) ||
-                p.Name.Contains(token, StringComparison.OrdinalIgnoreCase));
-            if (matchedProvince == null)
+                FoldVietnamese(p.Name) == foldPart ||
+                FoldVietnamese(StripPrefix(p.Name)) == foldToken ||
+                FoldVietnamese(p.Name).Contains(foldToken, StringComparison.Ordinal));
+
+            if (matchedProvince != null)
             {
-                var oldHit = oldUnits.FirstOrDefault(o =>
-                    string.Equals(o.OldName, token, StringComparison.OrdinalIgnoreCase) ||
-                    o.OldName.Contains(token, StringComparison.OrdinalIgnoreCase));
-                if (oldHit?.NewProvince != null)
-                {
-                    matchedProvince = oldHit.NewProvince;
-                    note = $"Chuyển đổi từ đơn vị cũ \"{oldHit.OldName}\" → \"{matchedProvince.Name}\" (sáp nhập 2025).";
-                }
+                confidence = FoldVietnamese(StripPrefix(matchedProvince.Name)) == foldToken ? 0.88 : 0.80;
+                break;
+            }
+
+            var oldHit = oldUnits.FirstOrDefault(o =>
+                FoldVietnamese(o.OldName) == foldToken ||
+                (!string.IsNullOrWhiteSpace(o.OldCode) && string.Equals(o.OldCode, token, StringComparison.OrdinalIgnoreCase)) ||
+                FoldVietnamese(o.OldName).Contains(foldToken, StringComparison.Ordinal));
+            if (oldHit?.NewProvince != null)
+            {
+                matchedProvince = oldHit.NewProvince;
+                viaOldProvince = true;
+                confidence = FoldVietnamese(oldHit.OldName) == foldToken ? 0.84 : 0.76;
+                note = $"Chuyển đổi từ đơn vị cũ \"{oldHit.OldName}\" ({oldHit.OldCode}) → \"{matchedProvince.Name}\" (sáp nhập 2025).";
             }
         }
 
         if (matchedProvince == null)
         {
-            var oldFallback = oldUnits.FirstOrDefault(o => input.Contains(o.OldName, StringComparison.OrdinalIgnoreCase));
+            var oldFallback = oldUnits.FirstOrDefault(o => foldInput.Contains(FoldVietnamese(o.OldName), StringComparison.Ordinal));
             if (oldFallback?.NewProvince != null)
             {
                 matchedProvince = oldFallback.NewProvince;
-                note = $"Ánh xạ đơn vị cũ \"{oldFallback.OldName}\" → \"{matchedProvince.Name}\".";
+                viaOldProvince = true;
+                confidence = 0.72;
+                note = $"Ánh xạ đơn vị cũ \"{oldFallback.OldName}\" ({oldFallback.OldCode}) → \"{matchedProvince.Name}\".";
             }
         }
 
         Ward? matchedWard = null;
+        string StripWardType(string name) =>
+            FoldVietnamese(name
+                .Replace("Phường ", "", StringComparison.OrdinalIgnoreCase)
+                .Replace("Xã ", "", StringComparison.OrdinalIgnoreCase)
+                .Replace("Đặc khu ", "", StringComparison.OrdinalIgnoreCase)
+                .Trim());
+
         if (matchedProvince != null)
-            matchedWard = wards.FirstOrDefault(w => w.ProvinceId == matchedProvince.Id && input.Contains(w.Name.Replace("Phường ", "").Replace("Xã ", ""), StringComparison.OrdinalIgnoreCase));
+            matchedWard = wards.FirstOrDefault(w => w.ProvinceId == matchedProvince.Id && foldInput.Contains(StripWardType(w.Name), StringComparison.Ordinal));
         else
-            matchedWard = wards.FirstOrDefault(w => input.Contains(w.Name.Replace("Phường ", "").Replace("Xã ", ""), StringComparison.OrdinalIgnoreCase));
+            matchedWard = wards.FirstOrDefault(w => foldInput.Contains(StripWardType(w.Name), StringComparison.Ordinal));
 
         if (matchedProvince == null && matchedWard?.Province != null)
+        {
             matchedProvince = matchedWard.Province;
+            confidence = 0.78;
+        }
+        else if (matchedWard != null && matchedProvince != null)
+        {
+            confidence = viaOldProvince ? 0.92 : 0.98;
+        }
 
         if (matchedProvince == null)
-            return new(false, input, null, "Việt Nam", null, null, null, null, null, "Không nhận diện được Tỉnh/TP trong địa chỉ.", null, null);
+            return new(false, input, null, "Việt Nam", null, null, null, null, null, "Không nhận diện được Tỉnh/TP trong địa chỉ.", null, null, 0.15);
 
         var canonical = matchedWard != null
             ? $"{matchedWard.Name}, {matchedProvince.Name}, Việt Nam"
@@ -319,7 +513,10 @@ public class GeoService(AppDbContext db) : IGeoService
             matchedWard?.OldDistrict,
             note ?? "Chuẩn hóa theo danh mục hành chính 2 cấp VN 2025.",
             matchedWard?.Latitude ?? matchedProvince.Latitude,
-            matchedWard?.Longitude ?? matchedProvince.Longitude
+            matchedWard?.Longitude ?? matchedProvince.Longitude,
+            Math.Round(confidence, 2),
+            matchedProvince.TaxAuthorityCode,
+            matchedProvince.DefaultZoneCode
         );
     }
 }

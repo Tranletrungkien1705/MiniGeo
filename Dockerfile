@@ -9,5 +9,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends libfontconfig1 
 WORKDIR /app
 COPY --from=build /app/publish ./
 ENV DOTNET_hostBuilder__reloadConfigOnChange=false
+ENV DOTNET_PROCESSOR_COUNT=1
+ENV DOTNET_TieredPGO=0
+ENV DOTNET_GCServer=0
+ENV DOTNET_GCHeapHardLimit=0x16000000
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "MiniGeo.dll"]

@@ -7,17 +7,78 @@ export function Icon({ name, size = 16 }) {
     style: { flexShrink: 0 }
   }
   switch (name) {
-    case 'dashboard': return <svg {...props}><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
-    case 'globe':     return <svg {...props}><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
-    case 'layers':    return <svg {...props}><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-    case 'search':    return <svg {...props}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-    case 'compass':   return <svg {...props}><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-    case 'switch':    return <svg {...props}><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
-    case 'external':  return <svg {...props}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+    case 'dashboard':  return <svg {...props}><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+    case 'globe':      return <svg {...props}><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+    case 'layers':     return <svg {...props}><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+    case 'search':     return <svg {...props}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    case 'compass':    return <svg {...props}><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+    case 'switch':     return <svg {...props}><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+    case 'external':   return <svg {...props}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
     case 'chevron-left':  return <svg {...props}><polyline points="15 18 9 12 15 6"/></svg>
     case 'chevron-right': return <svg {...props}><polyline points="9 18 15 12 9 6"/></svg>
-    default:          return <svg {...props}><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2.5"/></svg>
+    case 'truck':      return <svg {...props}><rect x="1" y="3" width="15" height="13" rx="1"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+    case 'gate':       return <svg {...props}><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>
+    case 'tag':        return <svg {...props}><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+    case 'calculator': return <svg {...props}><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8" y2="10.01"/><line x1="12" y1="10" x2="12" y2="10.01"/><line x1="16" y1="10" x2="16" y2="10.01"/><line x1="8" y1="14" x2="8" y2="14.01"/><line x1="12" y1="14" x2="12" y2="14.01"/><line x1="16" y1="14" x2="16" y2="14.01"/><line x1="8" y1="18" x2="12" y2="18"/><line x1="16" y1="18" x2="16" y2="18.01"/></svg>
+    case 'list':       return <svg {...props}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+    case 'alert':      return <svg {...props}><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    default:           return <svg {...props}><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2.5"/></svg>
   }
+}
+
+export function Pagination({ page = 1, pageSize = 15, total = 0, onPageChange, onPageSizeChange }) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  return (
+    <div className="pagination-bar">
+      <div className="pagination-info tnum">
+        Trang <b>{safePage}</b> / <b>{totalPages}</b> · Tổng <b>{total.toLocaleString('vi-VN')}</b> bản ghi
+      </div>
+      <div className="pagination-controls">
+        {onPageSizeChange && (
+          <label className="pagination-size" style={{ marginBottom: 0 }}>
+            <span>Hiển thị</span>
+            <select value={pageSize} onChange={e => onPageSizeChange(Number(e.target.value))} aria-label="Số dòng mỗi trang">
+              <option value={15}>15</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+            </select>
+            <span>dòng/trang</span>
+          </label>
+        )}
+        <button type="button" className="btn xs ghost" disabled={safePage <= 1} onClick={() => onPageChange(1)}>« Đầu</button>
+        <button type="button" className="btn xs ghost" disabled={safePage <= 1} onClick={() => onPageChange(safePage - 1)}>‹ Trước</button>
+        <span className="pill tnum">{safePage} / {totalPages}</span>
+        <button type="button" className="btn xs ghost" disabled={safePage >= totalPages} onClick={() => onPageChange(safePage + 1)}>Sau ›</button>
+        <button type="button" className="btn xs ghost" disabled={safePage >= totalPages} onClick={() => onPageChange(totalPages)}>Cuối »</button>
+      </div>
+    </div>
+  )
+}
+
+export function Modal({ open, title, subtitle, onClose, footer, children }) {
+  useEffect(() => {
+    if (!open) return
+    const h = (e) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [open, onClose])
+  if (!open) return null
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+        <div className="modal-head">
+          <div>
+            <h2 style={{ margin: 0 }}>{title}</h2>
+            {subtitle && <div className="muted">{subtitle}</div>}
+          </div>
+          <button type="button" className="detail-drawer-close" onClick={onClose} aria-label="Đóng">✕</button>
+        </div>
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-foot">{footer}</div>}
+      </div>
+    </div>
+  )
 }
 
 export function EnterpriseBarChart({ data = [], height = 210, color = 'var(--brand)' }) {
@@ -95,17 +156,20 @@ export function EnterpriseDonutChart({ slices = [], size = 160, centerLabel = '�
 }
 
 export function BoundaryPreview({ geojsonText, lat, lng, label }) {
-  const coords = useMemo(() => {
+  const { coords, parseErr } = useMemo(() => {
+    if (!geojsonText) return { coords: [], parseErr: null }
     try {
       const obj = typeof geojsonText === 'string' ? JSON.parse(geojsonText) : geojsonText
-      return obj?.geometry?.coordinates?.[0] || []
-    } catch { return [] }
+      return { coords: obj?.geometry?.coordinates?.[0] || [], parseErr: null }
+    } catch (e) {
+      return { coords: [], parseErr: e.message }
+    }
   }, [geojsonText])
 
   if (!coords.length) {
     return (
       <div className="muted" style={{ padding: 14, textAlign: 'center' }}>
-        Tọa độ trung tâm: {lat ?? '—'}, {lng ?? '—'}
+        {parseErr ? `Không thể dựng ranh giới: ${parseErr}` : `Tọa độ trung tâm: ${lat ?? '—'}, ${lng ?? '—'}`}
       </div>
     )
   }
@@ -142,7 +206,7 @@ export function CommandPalette({ open, onClose, items = [], onNavigate }) {
     <div className="modal-bg top" onClick={onClose}>
       <div className="modal cmd-modal" onClick={e => e.stopPropagation()}>
         <input autoFocus className="cmd-input" value={q} onChange={e => setQ(e.target.value)}
-          placeholder="Tìm nhanh danh mục tỉnh, chuyển đổi địa chỉ, khoảng cách… (Esc)" />
+          placeholder="Tìm nhanh tỉnh/phường, cửa khẩu, vùng cước, báo giá vận chuyển… (Esc)" />
         <div className="cmd-list">
           {filtered.length === 0 && <div className="muted center" style={{ padding: 20 }}>Không có kết quả phù hợp.</div>}
           {filtered.map((it, idx) => (

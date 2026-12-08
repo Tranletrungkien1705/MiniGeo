@@ -1,3 +1,5 @@
+using System.Text;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using MiniGeo.Data;
 using MiniGeo.Services;
@@ -18,44 +20,109 @@ builder.Services.AddDbContext<AppDbContext>(o =>
     else o.UseSqlite(conn);
 });
 builder.Services.AddScoped<IGeoService, GeoService>();
+builder.Services.AddScoped<ILogisticsService, LogisticsService>();
 builder.Services.AddScoped<IGeoExportService, GeoExportService>();
 builder.Services.AddFleetObs();
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllers();
 
 var app = builder.Build();
-using (var scope = app.Services.CreateScope())
+
+var fwdOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+};
+fwdOptions.KnownNetworks.Clear();
+fwdOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(fwdOptions);
+
+var isPostgres = DbUtil.IsPostgres(conn);
+var seedState = "pending";
+string? seedError = null;
+if (isPostgres)
+{
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        _ = Task.Run(async () =>
+        {
+            seedState = "running";
+            for (var attempt = 1; attempt <= 4; attempt++)
+            {
+                try
+                {
+                    using var scope = app.Services.CreateScope();
+                    await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+                    seedState = "ok";
+                    seedError = null;
+                    Log.Information("MiniGeo Postgres seed completed on attempt {Attempt}", attempt);
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    var inner = ex.InnerException ?? ex;
+                    seedState = $"error_attempt_{attempt}";
+                    seedError = inner is Npgsql.PostgresException pg
+                        ? $"PG {pg.SqlState} table={pg.TableName} col={pg.ColumnName} constraint={pg.ConstraintName}: {pg.MessageText}"
+                        : $"{inner.GetType().Name}: {(inner.Message.Length > 180 ? inner.Message[..180] : inner.Message)}";
+                    Log.Error(ex, "MiniGeo Postgres seed failed (attempt {Attempt}/4)", attempt);
+                    if (attempt < 4) await Task.Delay(TimeSpan.FromSeconds(attempt * 3));
+                }
+            }
+        });
+    });
+}
+else
+{
+    using var scope = app.Services.CreateScope();
     await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    seedState = "ok";
+}
 
 app.UseFleetObs();
 FleetObs.ReportLicense(Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com", "minigeo");
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+const string FaviconSvg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='#0369a1'/><text x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-size='14' font-weight='bold'>MG</text></svg>";
+app.MapGet("/favicon.ico", () => Results.Bytes(Encoding.UTF8.GetBytes(FaviconSvg), "image/svg+xml"));
+
 app.MapGet("/healthz", () => "ok");
+app.MapGet("/api/seed-status", () => Results.Ok(new
+{
+    app = "minigeo",
+    provider = isPostgres ? "postgres" : "sqlite",
+    seedState,
+    seedError
+}));
 
 // API tham chiếu công khai (dữ liệu hành chính dùng chung cho cả fleet).
 app.MapGet("/api/provinces", async (string? region, IGeoService svc) =>
-    Results.Ok((await svc.ProvincesAsync(region)).Select(p => new { p.Code, p.Name, p.Kind, p.Region, p.MergedFrom })));
+    Results.Ok((await svc.ProvincesAsync(region)).Select(p => new { p.Code, p.Name, p.Kind, p.Region, p.MergedFrom, p.TaxAuthorityCode, p.DefaultZoneCode })));
 
 app.MapGet("/api/province/{code}", async (string code, IGeoService svc) =>
 {
     var p = await svc.GetProvinceAsync(code);
     if (p == null) return Results.NotFound(new { error = "Không tìm thấy tỉnh." });
-    return Results.Ok(new { p.Code, p.Name, p.Kind, p.Region, p.MergedFrom,
+    return Results.Ok(new
+    {
+        p.Code, p.Name, p.Kind, p.Region, p.MergedFrom, p.TaxAuthorityCode, p.DefaultZoneCode,
         wards = p.Wards.Select(w => new { w.Code, w.Name, w.Kind, w.MergedFrom }),
-        oldUnits = p.OldUnits.Select(o => o.OldName) });
+        oldUnits = p.OldUnits.Select(o => o.OldName)
+    });
 });
 
 app.MapGet("/api/search", async (string q, IGeoService svc) => Results.Ok(await svc.SearchAsync(q ?? "")));
 
-// Chuyển địa chỉ cũ → mới (killer feature sau sáp nhập 2025).
+// Chuyển địa chỉ cũ → mới (sau sáp nhập 2025).
 app.MapGet("/api/convert", async (string old, IGeoService svc) =>
 {
     var r = await svc.ConvertAsync(old ?? "");
-    return r.ok ? Results.Ok(new { r.oldName, newProvince = r.newProvince, r.kind, r.region, note = r.msg })
+    return r.ok ? Results.Ok(new { r.oldCode, r.oldName, newCode = r.newCode, newProvince = r.newProvince, r.kind, r.region, note = r.msg })
                 : Results.NotFound(new { error = r.msg });
 });
 
-app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
+app.MapControllers();
 app.MapFallbackToFile("index.html");
 app.Run();
+
+public partial class Program { }

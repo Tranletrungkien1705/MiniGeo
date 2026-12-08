@@ -15,6 +15,8 @@ public class Province
     public long? Population { get; set; }
     public string? AdminCenter { get; set; }
     public string? BoundaryGeoJson { get; set; }
+    public string? TaxAuthorityCode { get; set; }     // Mã CQT khu vực (TT78 / 2025)
+    public string? DefaultZoneCode { get; set; }      // Phân vùng giá cước mặc định (Z1..Z6)
     public List<Ward> Wards { get; set; } = new();
     public List<OldProvince> OldUnits { get; set; } = new();
 }
@@ -24,13 +26,15 @@ public class Ward
     public int Id { get; set; }
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
-    public string Kind { get; set; } = "Phường";      // Phường | Xã | Đặc khu
+    public string Kind { get; set; } = "Phường";      // Phường | Xã | Đặc khu | Cửa khẩu | Cảng biển | Kho trung chuyển
     public int ProvinceId { get; set; }
     public Province? Province { get; set; }
     public string? MergedFrom { get; set; }           // các xã/phường cũ nhập lại
     public string? OldDistrict { get; set; }          // quận/huyện trước sáp nhập 2025
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
+    public bool IsRemoteOda { get; set; }
+    public string? GeographyTier { get; set; }        // Đô thị | Ngoại thành | Miền núi | Hải đảo | Hạ tầng Hub
 }
 
 // Bản đồ tỉnh CŨ (trước 2025) → tỉnh MỚI, phục vụ chuyển đổi địa chỉ cũ.
@@ -41,4 +45,58 @@ public class OldProvince
     public string OldName { get; set; } = "";
     public int NewProvinceId { get; set; }
     public Province? NewProvince { get; set; }
+}
+
+// Hạ tầng Cửa khẩu biên giới, Cảng biển & Kho Trung chuyển trọng điểm.
+public class BorderGatePort
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = "";                 // VD: 20CK01, 31CB01, 79KH01
+    public string CustomsCode { get; set; } = "";          // Mã Chi cục Hải quan (VNACCS)
+    public string Name { get; set; } = "";
+    public string GateType { get; set; } = "Biên giới bộ"; // Biên giới bộ | Cảng biển | Kho trung chuyển | Hàng không
+    public string BorderCountry { get; set; } = "CN";      // CN | LA | KH | INTL | VN
+    public string ProvinceCode { get; set; } = "";
+    public double AvgClearanceHours { get; set; } = 6.0;
+    public double CongestionDelayHours { get; set; } = 0.0;
+    public long ClearanceFeeVnd { get; set; }
+    public string OperationalState { get; set; } = "NormalOpen"; // NormalOpen | PeakQueue | Congested | CustomsHold | EmergencyClosed
+    public string? AlternativeGateCode { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+// Phân vùng Giá cước Vận tải (Freight Rate Zone Z1..Z6+).
+public class FreightRateZone
+{
+    public int Id { get; set; }
+    public string ZoneCode { get; set; } = "";            // Z1..Z6
+    public string Name { get; set; } = "";
+    public string OriginRegion { get; set; } = "Toàn quốc"; // Bắc | Trung | Nam | Biên giới CN | Toàn quốc
+    public string DestTier { get; set; } = "Nội miền";
+    public int VolumetricDivisor { get; set; } = 5000;    // 5000 (Air/Express) | 6000 (Road/Standard)
+    public long BaseRateVnd { get; set; }
+    public long PerExtraKgVnd { get; set; }
+    public double FuelSurchargePct { get; set; }
+    public long OdaSurchargeVnd { get; set; }
+    public double CodFeePct { get; set; }
+    public long MinFeeVnd { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+// Ma trận Thời gian Vận chuyển & Cut-off SLA theo cặp Tỉnh/Cửa khẩu & Dịch vụ.
+public class LeadTimeMatrix
+{
+    public int Id { get; set; }
+    public string OriginProvinceCode { get; set; } = "";
+    public string DestProvinceCode { get; set; } = "";
+    public string ServiceLevel { get; set; } = "Standard"; // Standard | Express | Cold
+    public string? BorderGateCode { get; set; }
+    public double RoadDistanceKm { get; set; }
+    public double TerrainFactor { get; set; } = 1.0;
+    public string CutOffTime { get; set; } = "16:30";
+    public double MinHours { get; set; }
+    public double MaxHours { get; set; }
+    public int PromisedDays { get; set; } = 2;
+    public double SlaPenaltyPct { get; set; } = 5.0;
+    public bool IsActive { get; set; } = true;
 }
