@@ -11,44 +11,53 @@ import { VinaCopilotDrawer, VinaConsentCheckbox, submitVinaConsent } from './vin
 
 const MODULES = [
   {
-    id: 'overview', label: 'Tổng quan', icon: 'dashboard',
-    items: [{ to: '/', label: 'Tổng quan Địa giới & Logistics', tag: 'KPI', icon: 'dashboard', end: true }]
-  },
-  {
-    id: 'catalog', label: 'Cây Hành chính', icon: 'layers',
+    id: 'overview', label: 'Tổng quan & BI', icon: 'dashboard',
     items: [
-      { to: '/provinces', label: '34 Tỉnh & TP Trung ương', tag: '34 ĐV', icon: 'globe' },
-      { to: '/wards', label: 'Danh mục Phường / Xã / Đặc khu', tag: 'Directory', icon: 'list' },
-      { to: '/hierarchy', label: 'Phân cấp 2 cấp & Huyện cũ', tag: 'Tree', icon: 'layers' }
+      { to: '/', label: 'Tổng quan Địa giới & Luồng 7 bước', tag: 'KPI', icon: 'dashboard', end: true, group: 'Tầng 4 · Heatmap SLA & BI (B7)' },
+      { to: '/lead-times?tab=heatmap', label: 'B7 · Heatmap 34×34 & Lưu bãi', tag: '34×34', icon: 'truck', group: 'Tầng 4 · Heatmap SLA & BI (B7)' }
     ]
   },
   {
-    id: 'lookup', label: 'Tra cứu & 63↔34', icon: 'search',
+    id: 'catalog', label: 'Địa giới & Chuẩn hóa', icon: 'layers',
     items: [
-      { to: '/search', label: 'Tìm kiếm & Chuẩn hóa Địa chỉ', tag: 'Lookup', icon: 'search' },
-      { to: '/convert', label: 'Chuyển đổi 63 ↔ 34 & Batch', tag: '2025', icon: 'switch' }
+      { to: '/provinces', label: 'B1 · 34 Tỉnh & TP Trung ương', tag: '34 ĐV', icon: 'globe', group: 'Tầng 1 · Địa giới & Chuẩn hóa (B1–B2)' },
+      { to: '/wards', label: 'Phường / Xã / Đặc khu', tag: 'Directory', icon: 'list', group: 'Tầng 1 · Địa giới & Chuẩn hóa (B1–B2)' },
+      { to: '/hierarchy', label: 'Phân cấp 2 cấp & Huyện cũ', tag: 'Tree', icon: 'layers', group: 'Tầng 1 · Địa giới & Chuẩn hóa (B1–B2)' },
+      { to: '/search', label: 'Tìm kiếm & Autocomplete', tag: 'Lookup', icon: 'search', group: 'Tầng 1 · Địa giới & Chuẩn hóa (B1–B2)' },
+      { to: '/convert', label: 'B2 · Chuyển đổi 63↔34 & Ngoại lệ', tag: '2025', icon: 'switch', group: 'Tầng 1 · Địa giới & Chuẩn hóa (B1–B2)' }
     ]
   },
   {
-    id: 'logistics', label: 'Hạ tầng Logistics', icon: 'gate',
+    id: 'network', label: 'Cửa khẩu & Đại lý', icon: 'gate',
     items: [
-      { to: '/border-gates', label: 'Cửa khẩu, Cảng biển & Hub', tag: 'Live', icon: 'gate' },
-      { to: '/freight-zones', label: 'Phân vùng Giá cước (Z1–Z6)', tag: 'Rates', icon: 'tag' },
-      { to: '/lead-times', label: 'Ma trận Lead-Time & Cut-Off', tag: 'SLA', icon: 'truck' }
+      { to: '/border-gates', label: 'B3 · Cửa khẩu, Cảng ICD & Hub', tag: 'Live', icon: 'gate', group: 'Tầng 2 · Hạ tầng & Mạng lưới (B3–B4)' },
+      { to: '/dealer-locator', label: 'B4 · Mạng lưới 24 Đại lý & Map', tag: '3S/1S', icon: 'compass', group: 'Tầng 2 · Hạ tầng & Mạng lưới (B3–B4)' },
+      { to: '/distance', label: 'Khoảng cách Haversine & GeoJSON', tag: 'Geo', icon: 'compass', group: 'Tầng 2 · Hạ tầng & Mạng lưới (B3–B4)' }
     ]
   },
   {
-    id: 'spatial', label: 'Dự toán & Bản đồ', icon: 'compass',
+    id: 'control', label: 'Tắc biên & Biểu cước', icon: 'tag',
     items: [
-      { to: '/dealer-locator', label: 'Mạng lưới Đại lý & Geo-Fence', tag: '3S/1S', icon: 'compass' },
-      { to: '/estimator', label: 'Tính Cước & Lead-Time', tag: 'Quote', icon: 'calculator' },
-      { to: '/distance', label: 'Tính khoảng cách & GeoJSON', tag: 'Geo', icon: 'compass' }
+      { to: '/border-gates?tab=reroute', label: 'B5 · Tắc biên & Auto-Reroute', tag: 'Alert', icon: 'gate', group: 'Tầng 3 · Điều phối & Biểu cước (B5–B6)' },
+      { to: '/freight-zones', label: 'B6 · Biểu cước Vùng sâu & ODA', tag: 'Z1–Z6', icon: 'tag', group: 'Tầng 3 · Điều phối & Biểu cước (B5–B6)' },
+      { to: '/estimator', label: 'Dự toán Cước & Lead-Time', tag: 'Quote', icon: 'calculator', group: 'Tầng 3 · Điều phối & Biểu cước (B5–B6)' }
     ]
   }
 ]
 
-function matchItem(it, pathname) {
-  return it.end ? pathname === it.to : pathname === it.to || pathname.startsWith(it.to + '/')
+const SIDEBAR_TIERS = [
+  ...MODULES[1].items,
+  ...MODULES[2].items,
+  ...MODULES[3].items,
+  ...MODULES[0].items
+]
+
+function matchItem(it, pathname, search = '') {
+  const [itPath, itQuery] = it.to.split('?')
+  if (itQuery) {
+    return pathname === itPath && search.includes(itQuery)
+  }
+  return it.end ? pathname === itPath : pathname === itPath || pathname.startsWith(itPath + '/')
 }
 
 function ShellLayout() {
@@ -80,13 +89,13 @@ function ShellLayout() {
 
   useEffect(() => { setMobileNavOpen(false) }, [loc.pathname])
 
-  const flatItems = useMemo(() => MODULES.flatMap(m => m.items.map(it => ({ ...it, group: m.label, path: it.to }))), [])
-  const activeMod = useMemo(() => MODULES.find(m => m.items.some(it => matchItem(it, loc.pathname))) || MODULES[0], [loc.pathname])
-  const activeItem = useMemo(() => flatItems.find(it => matchItem(it, loc.pathname)) || activeMod.items[0], [flatItems, activeMod, loc.pathname])
+  const flatItems = useMemo(() => SIDEBAR_TIERS.map(it => ({ ...it, path: it.to })), [])
+  const activeMod = useMemo(() => MODULES.find(m => m.items.some(it => matchItem(it, loc.pathname, loc.search))) || MODULES[0], [loc.pathname, loc.search])
+  const activeItem = useMemo(() => flatItems.find(it => matchItem(it, loc.pathname, loc.search)) || activeMod.items[0], [flatItems, activeMod, loc.pathname, loc.search])
   const visibleSubs = useMemo(() => {
     const q = navFilter.trim().toLowerCase()
-    return q ? activeMod.items.filter(it => `${it.label} ${it.tag}`.toLowerCase().includes(q)) : activeMod.items
-  }, [activeMod, navFilter])
+    return q ? SIDEBAR_TIERS.filter(it => `${it.label} ${it.tag} ${it.group}`.toLowerCase().includes(q)) : SIDEBAR_TIERS
+  }, [navFilter])
 
   useEffect(() => {
     const h = (e) => {
@@ -142,21 +151,28 @@ function ShellLayout() {
         {mobileNavOpen && <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} />}
         <aside className={`geo-sidebar ${collapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
           <div className="geo-sidebar-head">
-            <span className="geo-sidebar-title">{activeMod.label}</span>
+            <span className="geo-sidebar-title">Luồng 4 Tầng Nghiệp vụ</span>
             <button type="button" className="geo-collapse-btn" onClick={() => setCollapsed(v => !v)} aria-label="Thu gọn menu">
               <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size={15} />
             </button>
           </div>
           <div className="geo-sidebar-search">
-            <input value={navFilter} onChange={e => setNavFilter(e.target.value)} placeholder={`Lọc trong ${activeMod.label}…`} />
+            <input value={navFilter} onChange={e => setNavFilter(e.target.value)} placeholder="Lọc chức năng / Master…" />
           </div>
           <nav className="geo-subnav">
-            {visibleSubs.map(it => (
-              <NavLink key={it.to} to={it.to} end={it.end} onClick={() => setMobileNavOpen(false)} className={({ isActive }) => `geo-sublink ${isActive ? 'active' : ''}`}>
-                <Icon name={it.icon} size={15} /><span>{it.label}</span>
-                {it.tag && <span className="geo-sub-badge">{it.tag}</span>}
-              </NavLink>
-            ))}
+            {visibleSubs.map((it, idx) => {
+              const showGroup = idx === 0 || visibleSubs[idx - 1].group !== it.group
+              const isItemActive = matchItem(it, loc.pathname, loc.search)
+              return (
+                <React.Fragment key={it.to}>
+                  {showGroup && <div className="geo-nav-group">{it.group}</div>}
+                  <NavLink to={it.to} end={it.end} onClick={() => setMobileNavOpen(false)} className={`geo-sublink ${isItemActive ? 'active' : ''}`}>
+                    <Icon name={it.icon} size={15} /><span>{it.label}</span>
+                    {it.tag && <span className="geo-sub-badge">{it.tag}</span>}
+                  </NavLink>
+                </React.Fragment>
+              )
+            })}
           </nav>
           <div className="geo-sidebar-foot">
             <span>MiniGeo Pro</span><span className="mono" style={{ fontSize: 10.5, color: 'var(--brand)' }}>VN 2025</span>
@@ -246,7 +262,19 @@ function ShellLayout() {
         </div>
       )}
 
-      <VinaCopilotDrawer key={geoRole} botName="GeoLocatorCopilot" roleLabel={geoRole} />
+      <VinaCopilotDrawer
+        key={geoRole}
+        botName="GeoLocatorCopilot"
+        roleLabel={geoRole}
+        providerLabel="Gemini 3.5 Flash"
+        welcomeMessage="Xin chào! Tôi là GeoLocatorCopilot (Gemini 3.5 Flash AI v1.2.0) — trợ lý Địa giới 34 Tỉnh 2025, Cửa khẩu & Mạng lưới Đại lý 3S của MiniGeo. Hãy hỏi tìm đại lý gần nhất, chuyển đổi 63↔34 tỉnh, kiểm tra vùng phủ cước ODA hoặc tạo phiếu điều phối."
+        suggestedPrompts={[
+          'Tìm đại lý 3S gần nhất tại Hà Nội',
+          'Danh sách đại lý tại TP. Hồ Chí Minh',
+          'Kiểm tra vùng phủ dịch vụ và giá cước khu vực TP. Hồ Chí Minh',
+          'Tạo phiếu tư vấn đại lý cho anh Minh 0903123456 quan tâm Hyundai Tucson'
+        ]}
+      />
 
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={flatItems} onNavigate={p => navigate(p)} />
     </div>

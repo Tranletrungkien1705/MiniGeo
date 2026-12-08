@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { api, REGIONS } from '../api'
 import { BoundaryPreview, DetailDrawer, EnterpriseBarChart, EnterpriseDonutChart, Icon, Pagination } from '../components/EnterprisePrimitives'
+import { VinaWorkflowMap } from '../vinacore-ui/index.js'
 
 export function Flash({ msg, onDismiss }) {
   if (!msg) return null
@@ -132,6 +133,7 @@ export function Dashboard() {
   const [d, setD] = useState(null)
   const [provs, setProvs] = useState([])
   const [gates, setGates] = useState([])
+  const [counts, setCounts] = useState({ dealers: 24, zones: 6, leadTimes: 0 })
   const [err, setErr] = useState(null)
   const [openCode, setOpenCode] = useState(null)
   const navigate = useNavigate()
@@ -140,12 +142,20 @@ export function Dashboard() {
     Promise.all([
       api.dashboard(),
       api.provinces(),
-      api.borderGates({ page: 1, pageSize: 10 })
+      api.borderGates({ page: 1, pageSize: 100 }),
+      api.dealers({ page: 1, pageSize: 1 }).catch(() => ({ data: { total: 24 } })),
+      api.freightZones({ page: 1, pageSize: 1 }).catch(() => ({ data: { total: 6 } })),
+      api.leadTimes({ page: 1, pageSize: 1 }).catch(() => ({ data: { total: 0 } }))
     ])
-      .then(([dashR, provR, gateR]) => {
+      .then(([dashR, provR, gateR, dealR, zoneR, ltR]) => {
         setD(dashR.data)
         setProvs(provR.data || [])
         setGates(gateR.data?.items || [])
+        setCounts({
+          dealers: dealR.data?.total ?? 24,
+          zones: zoneR.data?.total ?? (dashR.data?.freightZones || 6),
+          leadTimes: ltR.data?.total ?? (dashR.data?.leadTimes || 0)
+        })
       })
       .catch(e => setErr(e.message))
   }, [])
@@ -159,8 +169,87 @@ export function Dashboard() {
     { label: 'Tỉnh', value: Math.max(0, d.provinces - d.cities), color: '#0ea5e9' }
   ]
 
+  const congestedGates = gates.filter(g => g.operationalState !== 'NormalOpen').length
+  const workflowSteps = [
+    {
+      id: 'b1', stepNo: 1, phase: 'input',
+      title: 'Danh mục Tỉnh/Huyện/Xã & Sáp nhập 34 Tỉnh',
+      subtitle: 'Cây hành chính 2 cấp VN 2025, ranh giới GeoJSON & mã CQT TT78',
+      role: 'Quản trị',
+      count: `${d.provinces} tỉnh`,
+      status: 'ok',
+      to: '/provinces'
+    },
+    {
+      id: 'b2', stepNo: 2, phase: 'input',
+      title: 'Chuẩn hóa Địa chỉ & Hàng đợi Ngoại lệ',
+      subtitle: 'Ánh xạ 63↔34 tỉnh thành, chuẩn hóa Batch & xử lý địa chỉ ngoại lệ',
+      role: 'Vận hành',
+      count: `${d.oldMapped} ánh xạ`,
+      status: 'ok',
+      to: '/convert?tab=exceptions'
+    },
+    {
+      id: 'b3', stepNo: 3, phase: 'process',
+      title: 'Cửa khẩu, Cảng biển ICD & Hub Logistics',
+      subtitle: 'Quản trị Hữu Nghị, Tân Thanh, Móng Cái, Lào Cai, Cát Lái, Hải Phòng',
+      role: 'Logistics',
+      count: d.borderGates || gates.length,
+      countLabel: 'cổng/hub',
+      status: 'ok',
+      to: '/border-gates'
+    },
+    {
+      id: 'b4', stepNo: 4, phase: 'process',
+      title: 'Mạng lưới 24 Đại lý & Bản đồ Định vị',
+      subtitle: 'Định vị GPS Haversine, Geo-Fence bán kính & điều phối showroom 3S',
+      role: 'Kinh doanh',
+      count: counts.dealers,
+      countLabel: 'đại lý',
+      status: 'ok',
+      to: '/dealer-locator'
+    },
+    {
+      id: 'b5', stepNo: 5, phase: 'approve',
+      title: 'Giám sát Tắc biên & Tự động Đổi tuyến',
+      subtitle: 'Phát hiện ùn tắc cửa khẩu (+24h) & kích hoạt Auto-Reroute tức thời',
+      role: 'Điều phối',
+      count: congestedGates,
+      countLabel: 'tắc biên',
+      pendingCount: congestedGates,
+      status: congestedGates > 0 ? 'warn' : 'ok',
+      to: '/border-gates?tab=reroute'
+    },
+    {
+      id: 'b6', stepNo: 6, phase: 'finance',
+      title: 'Biểu cước Vùng sâu/Hải đảo & ODA',
+      subtitle: 'Phân vùng cước Z1–Z6, hệ số DIM, BAF %, phụ phí ODA & tính cước',
+      role: 'Kế toán',
+      count: `${counts.zones} Zone`,
+      status: 'ok',
+      to: '/freight-zones'
+    },
+    {
+      id: 'b7', stepNo: 7, phase: 'done',
+      title: 'Heatmap Lead-Time 34×34 & Rủi ro Lưu bãi',
+      subtitle: 'Ma trận Lead-Time 34×34 tỉnh, giờ Cut-off & cảnh báo lưu kho bãi',
+      role: 'Quản lý',
+      count: `${counts.leadTimes} tuyến`,
+      status: 'ok',
+      to: '/lead-times?tab=heatmap'
+    }
+  ]
+
   return (
     <>
+      <VinaWorkflowMap
+        title="Bản đồ Luồng Địa giới 34 Tỉnh, Cửa khẩu & Mạng lưới Đại lý (7 Bước)"
+        subtitle="Lọc theo vai trò phụ trách hoặc nhấp vào từng bước để mở ngay màn hình chuẩn hóa, tắc biên, biểu cước hay Heatmap 34×34."
+        steps={workflowSteps}
+        activeStepId="b1"
+        onSelectStep={(step) => step?.to && navigate(step.to)}
+      />
+
       <div className="toolbar">
         <div>
           <h1>Tổng quan Địa giới & Hạ tầng Logistics VN 2025</h1>

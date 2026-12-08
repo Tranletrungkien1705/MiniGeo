@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import React, { useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, GATE_STATES, GATE_TYPES, REGIONS, SERVICE_LEVELS } from '../api'
 import { Icon, Modal, Pagination } from '../components/EnterprisePrimitives'
 import { Flash, stateBadgeClass } from './DirectoryPages'
@@ -23,6 +23,16 @@ const EMPTY_LEAD = {
 }
 
 export function BorderGatesPage() {
+  const [sp, setSp] = useSearchParams()
+  const [tab, setTabState] = useState(sp.get('tab') === 'reroute' ? 'reroute' : 'gates')
+  const setTab = (next) => {
+    setTabState(next)
+    setSp({ tab: next }, { replace: true })
+  }
+  useEffect(() => {
+    const t = sp.get('tab')
+    if (t === 'gates' || t === 'reroute') setTabState(t)
+  }, [sp])
   const [provs, setProvs] = useState([])
   const [allGateCodes, setAllGateCodes] = useState([])
   const [data, setData] = useState({ items: [], total: 0, page: 1, pageSize: 15, totalPages: 1 })
@@ -143,6 +153,57 @@ export function BorderGatesPage() {
 
       <Flash msg={flash} onDismiss={() => setFlash(null)} />
 
+      <div className="tab-strip">
+        <button type="button" className={`tab-btn ${tab === 'gates' ? 'active' : ''}`} onClick={() => setTab('gates')}>
+          Danh mục Cửa khẩu, Cảng ICD &amp; Hub ({allGateCodes.length})
+        </button>
+        <button type="button" className={`tab-btn ${tab === 'reroute' ? 'active' : ''}`} onClick={() => setTab('reroute')}>
+          Giám sát Tắc biên &amp; Tự động Đổi tuyến ({allGateCodes.filter(g => g.operationalState !== 'NormalOpen').length} cảnh báo)
+        </button>
+      </div>
+
+      {tab === 'reroute' && (
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">Trung tâm Điều phối Tắc biên &amp; Auto-Reroute (B5)</h2>
+              <div className="muted">Giám sát thời gian thực cửa khẩu tắc biên / giữ hàng hải quan &amp; kích hoạt chuyển tuyến sang cửa khẩu dự phòng</div>
+            </div>
+          </div>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Cửa khẩu / Cảng</th><th>Trạng thái</th><th className="right">Trễ dự kiến</th><th>Cửa khẩu Dự phòng</th><th>Ảnh hưởng Lưu bãi</th><th className="right">Điều phối</th></tr>
+              </thead>
+              <tbody>
+                {allGateCodes.map(g => (
+                  <tr key={g.code}>
+                    <td><span className="mono"><b>{g.code}</b></span> · {g.name} <div className="muted" style={{ fontSize: 11 }}>{g.gateType} · {g.provinceName}</div></td>
+                    <td><span className={`badge ${stateBadgeClass(g.operationalState)}`}>{g.operationalState}</span></td>
+                    <td className="right tnum" style={{ color: g.congestionDelayHours > 0 ? 'var(--err)' : 'var(--ok)', fontWeight: 700 }}>+{g.congestionDelayHours}h</td>
+                    <td className="mono">{g.alternativeGateCode || '—'}</td>
+                    <td>{g.congestionDelayHours >= 12 ? <span className="badge danger">Rủi ro lưu bãi cao</span> : g.congestionDelayHours > 0 ? <span className="badge warning">Cảnh báo chờ xe</span> : <span className="badge success">Thông thoáng</span>}</td>
+                    <td className="right">
+                      <div style={{ display: 'inline-flex', gap: 5 }}>
+                        {g.operationalState === 'NormalOpen' ? (
+                          <button type="button" className="btn xs warn" onClick={() => quickToggle(g, 'Congested')}>Mô phỏng Tắc (+24h)</button>
+                        ) : (
+                          <>
+                            {g.alternativeGateCode && <button type="button" className="btn xs" onClick={() => quickToggle(g, 'Congested', 'reroute')}>Đổi tuyến → {g.alternativeGateCode}</button>}
+                            <button type="button" className="btn xs ghost" onClick={() => quickToggle(g, 'NormalOpen')}>Mở thông quan</button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'gates' && (
       <div className="card" style={{ padding: 0 }}>
         <div className="table-wrap" style={{ border: 'none' }}>
           <table>
@@ -192,6 +253,7 @@ export function BorderGatesPage() {
         </div>
         <Pagination page={data.page} pageSize={pageSize} total={data.total} onPageChange={setPage} onPageSizeChange={s => { setPageSize(s); setPage(1) }} />
       </div>
+      )}
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)}
         title={editingCode ? `Cập nhật ${editingCode}` : 'Thêm Cửa khẩu / Cảng / Kho Hub'}
@@ -374,6 +436,20 @@ export function FreightZonesPage() {
 }
 
 export function LeadTimesPage() {
+  const nav = useNavigate()
+  const [sp, setSp] = useSearchParams()
+  const [tab, setTabState] = useState(sp.get('tab') === 'heatmap' ? 'heatmap' : 'matrix')
+  const setTab = (next) => {
+    setTabState(next)
+    setSp({ tab: next }, { replace: true })
+  }
+  useEffect(() => {
+    const t = sp.get('tab')
+    if (t === 'matrix' || t === 'heatmap') setTabState(t)
+  }, [sp])
+  const [heatmapRegion, setHeatmapRegion] = useState('ALL')
+  const [allLeads, setAllLeads] = useState([])
+  const [selectedCell, setSelectedCell] = useState(null)
   const [provs, setProvs] = useState([])
   const [gates, setGates] = useState([])
   const [data, setData] = useState({ items: [], total: 0, page: 1, pageSize: 15, totalPages: 1 })
@@ -399,7 +475,27 @@ export function LeadTimesPage() {
   useEffect(() => {
     api.provinces().then(r => setProvs(r.data || [])).catch(e => setFlash({ ok: false, text: e.message }))
     api.borderGates({ page: 1, pageSize: 200 }).then(r => setGates(r.data?.items || [])).catch(e => setFlash({ ok: false, text: e.message }))
+    api.leadTimes({ page: 1, pageSize: 200 }).then(r => setAllLeads(r.data?.items || [])).catch(() => {})
   }, [])
+
+  const heatProvs = useMemo(() => {
+    const filtered = heatmapRegion === 'ALL' ? provs : provs.filter(p => p.region === heatmapRegion)
+    return filtered.slice(0, 12)
+  }, [provs, heatmapRegion])
+
+  const estimateCell = (orig, dst) => {
+    if (orig.code === dst.code) return { hours: 12, risk: 'low', route: null, delay: 0 }
+    const direct = allLeads.find(l => l.originProvinceCode === orig.code && l.destProvinceCode === dst.code)
+    if (direct) {
+      const gate = gates.find(g => g.code === direct.borderGateCode)
+      const delay = gate ? Number(gate.congestionDelayHours || 0) : 0
+      const hrs = Number(direct.maxHours || 24) + delay
+      return { hours: hrs, risk: delay > 0 || hrs > 48 ? 'high' : hrs > 28 ? 'med' : 'low', route: direct, delay }
+    }
+    const crossRegion = orig.region !== dst.region
+    const hrs = crossRegion ? 54 : 24
+    return { hours: hrs, risk: hrs > 48 ? 'high' : 'low', route: null, delay: 0 }
+  }
 
   useEffect(() => { load() }, [q, origin, dest, serviceLevel, page, pageSize])
 
@@ -478,6 +574,81 @@ export function LeadTimesPage() {
 
       <Flash msg={flash} onDismiss={() => setFlash(null)} />
 
+      <div className="tab-strip">
+        <button type="button" className={`tab-btn ${tab === 'matrix' ? 'active' : ''}`} onClick={() => setTab('matrix')}>
+          Danh mục Tuyến Lead-Time &amp; Cut-Off ({data.total})
+        </button>
+        <button type="button" className={`tab-btn ${tab === 'heatmap' ? 'active' : ''}`} onClick={() => setTab('heatmap')}>
+          Heatmap Lead-Time 34×34 &amp; Rủi ro Lưu bãi (B7)
+        </button>
+      </div>
+
+      {tab === 'heatmap' && (
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">Heatmap Lead-Time 34×34 Tỉnh &amp; Cảnh báo Rủi ro Lưu bãi (Demurrage Risk)</h2>
+              <div className="muted">Hiển thị ma trận thời gian toàn trình (giờ) kèm cộng dồn giờ trễ tắc biên; nhấp ô để dự toán cước tuyến</div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <select style={{ width: 'auto' }} value={heatmapRegion} onChange={e => setHeatmapRegion(e.target.value)}>
+                <option value="ALL">Top 12 Đầu mối Toàn quốc (34 Tỉnh)</option>
+                {REGIONS.map(r => <option key={r} value={r}>Khu vực Miền {r}</option>)}
+              </select>
+              <span className="badge success">&le;28h An toàn</span>
+              <span className="badge warning">29–48h Trung bình</span>
+              <span className="badge danger">&gt;48h / Tắc biên Lưu bãi</span>
+            </div>
+          </div>
+
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Từ \ Đến</th>
+                  {heatProvs.map(dp => <th key={dp.code} className="center mono" title={dp.name}>{dp.code}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {heatProvs.map(op => (
+                  <tr key={op.code}>
+                    <td style={{ whiteSpace: 'nowrap' }}><span className="mono">{op.code}</span> <b>{op.name}</b></td>
+                    {heatProvs.map(dp => {
+                      const cell = estimateCell(op, dp)
+                      const bg = cell.risk === 'high' ? '#fee2e2' : cell.risk === 'med' ? '#fef3c7' : '#dcfce7'
+                      const fg = cell.risk === 'high' ? '#991b1b' : cell.risk === 'med' ? '#92400e' : '#166534'
+                      return (
+                        <td
+                          key={dp.code}
+                          className="center tnum clickable"
+                          style={{ background: bg, color: fg, fontWeight: 700, fontSize: 11.5 }}
+                          title={`${op.name} → ${dp.name}: ${cell.hours}h`}
+                          onClick={() => setSelectedCell({ orig: op, dst: dp, ...cell })}
+                        >
+                          {cell.hours}h{cell.delay > 0 ? '!' : ''}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {selectedCell && (
+            <div className="flash warn" style={{ marginTop: 12, marginBottom: 0 }}>
+              <span>
+                Tuyến <b>{selectedCell.orig.name} → {selectedCell.dst.name}</b>: Dự kiến <b>{selectedCell.hours} giờ</b>
+                {selectedCell.delay > 0 ? ` (bao gồm +${selectedCell.delay}h trễ cửa khẩu — cảnh báo lưu bãi)` : ''}.
+                {selectedCell.route ? ` Cut-off ${selectedCell.route.cutOffTime} · Cam kết D+${selectedCell.route.promisedDays} ngày.` : ''}
+              </span>
+              <button type="button" className="btn xs" onClick={() => nav('/estimator')}>Mở Tính Cước tuyến này →</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'matrix' && (
       <div className="card" style={{ padding: 0 }}>
         <div className="table-wrap" style={{ border: 'none' }}>
           <table>
@@ -516,6 +687,7 @@ export function LeadTimesPage() {
         </div>
         <Pagination page={data.page} pageSize={pageSize} total={data.total} onPageChange={setPage} onPageSizeChange={s => { setPageSize(s); setPage(1) }} />
       </div>
+      )}
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)}
         title={editingId ? `Sửa Tuyến Lead-Time #${editingId}` : 'Thêm Tuyến Lead-Time mới'}>

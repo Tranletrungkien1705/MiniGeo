@@ -29,6 +29,7 @@ public static partial class GeoLocatorCopilotPlatformExtensions
         {
             opts.ConnectionString = connectionString;
             opts.SystemCode = "MiniGeo";
+            opts.GeminiModel = VinaGeminiOpenAiClient.DefaultGeminiModel;
             opts.Persona = new VinaCopilotPersona(
                 BotName: "GeoLocatorCopilot",
                 SystemCode: "MiniGeo",

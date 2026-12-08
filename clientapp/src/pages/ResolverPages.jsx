@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { Pagination } from '../components/EnterprisePrimitives'
 import { Flash, ProvinceDrawer } from './DirectoryPages'
@@ -115,7 +115,19 @@ export function Search() {
 }
 
 export function Convert() {
-  const [tab, setTab] = useState('oldToNew') // 'oldToNew' | 'newToOld' | 'batch'
+  const [sp, setSp] = useSearchParams()
+  const initTab = sp.get('tab')
+  const [tab, setTabState] = useState(
+    initTab === 'newToOld' || initTab === 'batch' || initTab === 'exceptions' ? initTab : 'oldToNew'
+  )
+  const setTab = (next) => {
+    setTabState(next)
+    setSp({ tab: next }, { replace: true })
+  }
+  useEffect(() => {
+    const t = sp.get('tab')
+    if (t === 'oldToNew' || t === 'newToOld' || t === 'batch' || t === 'exceptions') setTabState(t)
+  }, [sp])
   const [oldQuery, setOldQuery] = useState('Vĩnh Phúc')
   const [oldList, setOldList] = useState([])
   const [selectedConvert, setSelectedConvert] = useState(null)
@@ -135,6 +147,12 @@ export function Convert() {
     'Cửa khẩu Hữu Nghị, Lạng Sơn'
   )
   const [batchRes, setBatchRes] = useState(null)
+  const [exceptions, setExceptions] = useState([
+    { id: 1, rawAddress: 'KCN VSIP 1, Thuận An, Bình Dương (cũ)', reason: 'Trùng tên huyện sáp nhập 2025', targetCode: '79', status: 'Pending' },
+    { id: 2, rawAddress: 'Phường Tam Kỳ, TP Tam Kỳ, Quảng Nam', reason: 'Chưa gắn mã CQT mới', targetCode: '48', status: 'Pending' },
+    { id: 3, rawAddress: 'Ấp Bãi Thơm, Phú Quốc, Kiên Giang', reason: 'Vùng hải đảo ODA — cần xác nhận Zone', targetCode: '91', status: 'Pending' },
+    { id: 4, rawAddress: 'Xã Đồng Đăng, Cao Lộc, Lạng Sơn', reason: 'Địa bàn cửa khẩu quốc tế', targetCode: '20', status: 'Pending' }
+  ])
   const [err, setErr] = useState(null)
 
   const loadOldList = async (q = '') => {
@@ -173,7 +191,34 @@ export function Convert() {
     try {
       const r = await api.lookupBatch(lines)
       setBatchRes(r.data)
+      const lowConf = (r.data?.results || []).filter(x => !x.ok || (x.confidenceScore || 0) < 0.85)
+      if (lowConf.length > 0) {
+        setExceptions(prev => [
+          ...lowConf.map((x, idx) => ({
+            id: Date.now() + idx,
+            rawAddress: x.input,
+            reason: x.ok ? `Độ tin cậy thấp (${Math.round((x.confidenceScore || 0) * 100)}%)` : (x.note || 'Không khớp địa danh'),
+            targetCode: x.provinceCode || '79',
+            status: 'Pending'
+          })),
+          ...prev
+        ])
+      }
       setErr(null)
+    } catch (e) { setErr(e.message) }
+  }
+
+  const resolveException = async (ex) => {
+    try {
+      const r = await api.lookup(ex.rawAddress).catch(() => ({ data: null }))
+      const matched = provs.find(p => p.code === ex.targetCode)
+      const canonical = r?.data?.canonicalAddress || (matched ? `${ex.rawAddress} → [${matched.code}] ${matched.name}` : ex.rawAddress)
+      setExceptions(prev => prev.map(item => item.id === ex.id ? {
+        ...item,
+        status: 'Resolved',
+        resolvedAddress: canonical,
+        targetCode: r?.data?.provinceCode || ex.targetCode
+      } : item))
     } catch (e) { setErr(e.message) }
   }
 
@@ -224,6 +269,9 @@ export function Convert() {
         </button>
         <button type="button" className={`tab-btn ${tab === 'batch' ? 'active' : ''}`} onClick={() => setTab('batch')}>
           Chuẩn hóa Hàng loạt (Batch)
+        </button>
+        <button type="button" className={`tab-btn ${tab === 'exceptions' ? 'active' : ''}`} onClick={() => setTab('exceptions')}>
+          Hàng đợi Ngoại lệ ({exceptions.filter(x => x.status === 'Pending').length})
         </button>
       </div>
 
@@ -397,6 +445,43 @@ export function Convert() {
             </>
           )}
         </>
+      )}
+      {tab === 'exceptions' && (
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">Hàng đợi Ngoại lệ Chuẩn hóa Địa chỉ (63 Tỉnh cũ → 34 Tỉnh 2025)</h2>
+              <div className="muted">Rà soát các địa chỉ thiếu quận/huyện, độ tin cậy &lt;85% hoặc địa bàn vùng sâu ODA để chốt chuẩn hóa 2 cấp</div>
+            </div>
+            <button type="button" className="btn ghost sm" onClick={() => setExceptions(prev => prev.map(x => ({ ...x, status: 'Resolved' })))}>
+              Xác nhận tất cả
+            </button>
+          </div>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Địa chỉ gốc ngoại lệ</th><th>Nguyên nhân</th><th>Ánh xạ Tỉnh/TP 2025</th><th>Trạng thái</th><th className="right">Xử lý</th></tr></thead>
+              <tbody>
+                {exceptions.map(ex => (
+                  <tr key={ex.id}>
+                    <td><strong>{ex.rawAddress}</strong>{ex.resolvedAddress && <div className="muted" style={{ fontSize: 11.5 }}>{ex.resolvedAddress}</div>}</td>
+                    <td className="muted">{ex.reason}</td>
+                    <td>
+                      <select value={ex.targetCode} onChange={e => setExceptions(prev => prev.map(it => it.id === ex.id ? { ...it, targetCode: e.target.value } : it))}>
+                        {provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}
+                      </select>
+                    </td>
+                    <td><span className={`badge ${ex.status === 'Resolved' ? 'success' : 'warning'}`}>{ex.status === 'Resolved' ? 'Đã chuẩn hóa' : 'Chờ xử lý'}</span></td>
+                    <td className="right">
+                      <button type="button" className="btn xs" onClick={() => resolveException(ex)}>
+                        {ex.status === 'Resolved' ? 'Kiểm tra lại' : 'Chuẩn hóa'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </>
   )
