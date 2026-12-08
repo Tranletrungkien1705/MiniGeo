@@ -8,6 +8,12 @@
   <ItemGroup>
     <Compile Remove="MiniGeo.Tests/**/*.cs" />
     <Content Remove="MiniGeo.Tests/**/*" />
+    <Compile Remove="Platform/**/*.cs" />
+    <Content Remove="Platform/**/*" />
+    <None Remove="Platform/**/*" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="Platform\VinaCore.Core\VinaCore.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.0" />

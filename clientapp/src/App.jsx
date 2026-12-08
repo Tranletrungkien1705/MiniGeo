@@ -6,6 +6,8 @@ import { Dashboard, Hierarchy, Provinces, WardsDirectory } from './pages/Directo
 import { Convert, Distance, Search } from './pages/ResolverPages'
 import { BorderGatesPage, EstimatorPage, FreightZonesPage, LeadTimesPage } from './pages/LogisticsPages'
 import { DealerLocatorPage } from './pages/DealerLocatorPage'
+import './vinacore-ui/styles/vinacore-responsive.css'
+import { VinaCopilotDrawer, VinaConsentCheckbox, submitVinaConsent } from './vinacore-ui'
 
 const MODULES = [
   {
@@ -55,8 +57,26 @@ function ShellLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [seedInfo, setSeedInfo] = useState(null)
+  const [geoRole, setGeoRole] = useState('Điều phối Logistics')
+  const [consentOpen, setConsentOpen] = useState(false)
+  const [consentEmail, setConsentEmail] = useState('dieuphoi@minigeo.vn')
+  const [consentName, setConsentName] = useState('Chuyên viên Điều phối')
+  const [consentVal, setConsentVal] = useState({ consentProfileAndLogin: false, consentPreferencesAndAiHistory: true })
+  const [consentMsg, setConsentMsg] = useState('')
   const loc = useLocation()
   const navigate = useNavigate()
+
+  const syncWorkspaceRole = async (nextRole) => {
+    setGeoRole(nextRole)
+    await fetch('/api/v1/auth/workspace-session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ role: nextRole, fullName: consentName, email: consentEmail })
+    }).catch(() => {})
+  }
+
+  useEffect(() => { syncWorkspaceRole(geoRole) }, [])
 
   useEffect(() => { setMobileNavOpen(false) }, [loc.pathname])
 
@@ -153,12 +173,80 @@ function ShellLayout() {
               )}
               <a href={isLogisticsSection ? api.exportLogisticsExcelUrl() : api.exportExcelUrl()} className="btn xs ghost">Xuất Excel (.xlsx)</a>
               <a href={isLogisticsSection ? api.exportLogisticsPdfUrl() : api.exportPdfUrl()} target="_blank" rel="noreferrer" className="btn xs ghost">In / Tải PDF</a>
+              <select
+                aria-label="Vai trò phiên làm việc"
+                value={geoRole}
+                onChange={e => syncWorkspaceRole(e.target.value)}
+                style={{ width: 'auto', padding: '4px 8px', fontSize: 12, fontWeight: 600 }}
+              >
+                <option value="Điều phối Logistics">Vai trò: Điều phối Logistics</option>
+                <option value="CSKH">Vai trò: CSKH</option>
+                <option value="Admin">Vai trò: Admin</option>
+              </select>
+              <button type="button" className="btn xs ghost" onClick={() => { setConsentMsg(''); setConsentOpen(true) }}>NĐ 13/2023</button>
               <a href="/swagger" target="_blank" rel="noreferrer" className="btn xs ghost">Swagger</a>
             </div>
           </div>
           <main className="content-body"><Outlet /></main>
         </div>
       </div>
+
+      {consentOpen && (
+        <div className="modal-bg" onClick={() => setConsentOpen(false)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label="Đồng thuận NĐ 13/2023" onClick={e => e.stopPropagation()}>
+            <div className="modal-head">
+              <h2>Quản lý Đồng thuận Dữ liệu Cá nhân (NĐ 13/2023)</h2>
+              <button type="button" className="btn gray sm" onClick={() => setConsentOpen(false)}>Đóng</button>
+            </div>
+            <div className="modal-body" style={{ display: 'grid', gap: 12 }}>
+              <div className="form-grid">
+                <div>
+                  <label>Họ tên chuyên viên *</label>
+                  <input value={consentName} onChange={e => setConsentName(e.target.value)} required />
+                </div>
+                <div>
+                  <label>Email công việc *</label>
+                  <input type="email" value={consentEmail} onChange={e => setConsentEmail(e.target.value)} required />
+                </div>
+              </div>
+              {consentMsg && <div className="flash ok" role="status"><span>{consentMsg}</span></div>}
+              <VinaConsentCheckbox
+                consentProfileAndLogin={consentVal.consentProfileAndLogin}
+                consentPreferencesAndAiHistory={consentVal.consentPreferencesAndAiHistory}
+                onChange={setConsentVal}
+              />
+            </div>
+            <div className="modal-foot">
+              <button type="button" className="btn gray sm" onClick={() => setConsentOpen(false)}>Đóng</button>
+              <button
+                type="button"
+                className="btn sm"
+                disabled={!consentVal.consentProfileAndLogin || !consentEmail.trim() || !consentName.trim()}
+                onClick={async () => {
+                  try {
+                    await submitVinaConsent('', {
+                      userId: consentEmail.trim(),
+                      email: consentEmail.trim(),
+                      fullName: consentName.trim(),
+                      role: geoRole,
+                      systemCode: 'MiniGeo',
+                      consentProfileAndLogin: consentVal.consentProfileAndLogin,
+                      consentPreferencesAndAiHistory: consentVal.consentPreferencesAndAiHistory
+                    })
+                    setConsentMsg('Đã lưu xác nhận đồng thuận NĐ 13/2023.')
+                  } catch (ex) {
+                    setConsentMsg(ex?.message || 'Lỗi lưu đồng thuận.')
+                  }
+                }}
+              >
+                Lưu đồng thuận
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <VinaCopilotDrawer key={geoRole} botName="GeoLocatorCopilot" roleLabel={geoRole} />
 
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={flatItems} onNavigate={p => navigate(p)} />
     </div>

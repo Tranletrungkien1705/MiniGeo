@@ -1,9 +1,11 @@
 using System.Text;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using MiniGeo.Data;
 using MiniGeo.Services;
 using Serilog;
+using VinaCore.Core;
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 FleetObs.ConfigureLogger("minigeo");
@@ -25,6 +27,7 @@ builder.Services.AddScoped<ILogisticsService, LogisticsService>();
 builder.Services.AddScoped<IDealerLocatorService, DealerLocatorService>();
 builder.Services.AddScoped<IGeoExportService, GeoExportService>();
 builder.Services.AddFleetObs();
+builder.Services.AddMiniGeoVinaPlatform(conn);
 builder.Services.AddControllers();
 
 var app = builder.Build();
@@ -123,8 +126,31 @@ app.MapGet("/api/convert", async (string old, IGeoService svc) =>
                 : Results.NotFound(new { error = r.msg });
 });
 
+app.MapPost("/api/v1/auth/workspace-session", (
+    GeoWorkspaceReq req,
+    HttpContext http,
+    IDataProtectionProvider dp) =>
+{
+    var role = string.IsNullOrWhiteSpace(req.Role) ? "Điều phối Logistics" : req.Role.Trim();
+    var userId = string.IsNullOrWhiteSpace(req.UserId) ? $"geo-{role.ToLowerInvariant().Replace(" ", "-")}" : req.UserId.Trim();
+    var fullName = string.IsNullOrWhiteSpace(req.FullName) ? $"Chuyên viên {role}" : req.FullName.Trim();
+    var token = GeoLocatorCopilotPlatformExtensions.ProtectSessionCookie(dp, userId, req.Email, fullName, role);
+    http.Response.Cookies.Append(GeoLocatorCopilotPlatformExtensions.SessionCookieName, token, new CookieOptions
+    {
+        HttpOnly = true,
+        SameSite = SameSiteMode.Lax,
+        Secure = http.Request.IsHttps,
+        Path = "/",
+        Expires = DateTimeOffset.UtcNow.AddHours(12)
+    });
+    return Results.Ok(new { ok = true, userId, fullName, role, roles = GeoLocatorCopilotPlatformExtensions.MapRole(role) });
+});
+
 app.MapControllers();
+app.UseVinaCorePlatform();
 app.MapFallbackToFile("index.html");
 app.Run();
+
+record GeoWorkspaceReq(string? UserId, string? Email, string? FullName, string? Role);
 
 public partial class Program { }
