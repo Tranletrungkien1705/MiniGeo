@@ -34,7 +34,7 @@ builder.Services.AddScoped<IGeoExportService, GeoExportService>();
 builder.Services.AddHttpClient();
 
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
-var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "service-secret-demo";
+var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.Authority = ssoAuthority;
@@ -58,11 +58,68 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         }
     };
 });
-builder.Services.AddAuthorization();
+static bool IsAnonymousPath(PathString p)
+{
+    var v = p.Value ?? "/";
+    if (!v.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) && !v.Equals("/api", StringComparison.OrdinalIgnoreCase))
+        return true; // static assets + SPA fallback
+    if (v.Equals("/health", StringComparison.OrdinalIgnoreCase) || v.Equals("/healthz", StringComparison.OrdinalIgnoreCase)) return true;
+    foreach (var prefix in new[] { "/api/auth/", "/api/v1/auth/", "/api/v1/consent/", "/api/v1/copilot/" })
+        if (v.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return true;
+    return false;
+}
+
+static bool HasValidApiKey(HttpContext http)
+{
+    if (!http.Request.Headers.TryGetValue("X-Api-Key", out var provided) || string.IsNullOrWhiteSpace(provided.ToString())) return false;
+    var keys = (Environment.GetEnvironmentVariable("MINIGEO_API_KEYS") ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var pb = Encoding.UTF8.GetBytes(provided.ToString());
+    foreach (var k in keys)
+        if (System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(pb, Encoding.UTF8.GetBytes(k))) return true;
+    return false;
+}
+
+static HttpContext? ResolveHttp(object? resource) => resource switch
+{
+    HttpContext h => h,
+    Microsoft.AspNetCore.Mvc.Filters.FilterContext f => f.HttpContext,
+    _ => null
+};
+
+var gatePolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+    .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+    .RequireAssertion(ctx =>
+    {
+        var http = ResolveHttp(ctx.Resource);
+        if (ctx.User.Identity?.IsAuthenticated == true) return true;
+        if (http == null) return false;
+        return IsAnonymousPath(http.Request.Path) || HasValidApiKey(http);
+    })
+    .Build();
+
+builder.Services.AddAuthorization(o =>
+{
+    o.FallbackPolicy = gatePolicy;
+});
+
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
+    .SetIsOriginAllowed(origin =>
+    {
+        if (!Uri.TryCreate(origin, UriKind.Absolute, out var u)) return false;
+        var h = u.Host;
+        return h.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || h.Equals("127.0.0.1")
+            || h.Equals("onrender.com", StringComparison.OrdinalIgnoreCase)
+            || h.EndsWith(".onrender.com", StringComparison.OrdinalIgnoreCase);
+    })
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .AllowCredentials()));
 
 builder.Services.AddFleetObs();
 builder.Services.AddMiniGeoVinaPlatform(conn);
-builder.Services.AddControllers();
+builder.Services.AddControllers(o => o.Filters.Add(new Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter(gatePolicy)));
 
 var app = builder.Build();
 
@@ -73,6 +130,7 @@ var fwdOptions = new ForwardedHeadersOptions
 fwdOptions.KnownNetworks.Clear();
 fwdOptions.KnownProxies.Clear();
 app.UseForwardedHeaders(fwdOptions);
+app.UseCors();
 
 var isPostgres = DbUtil.IsPostgres(conn);
 var seedState = "pending";

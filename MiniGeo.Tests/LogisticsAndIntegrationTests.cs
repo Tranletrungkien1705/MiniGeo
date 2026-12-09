@@ -225,12 +225,16 @@ public class LogisticsAndIntegrationTests
     {
         var dbPath = Path.Combine(Path.GetTempPath(), $"minigeo_test_{Guid.NewGuid():N}.db");
         var prevConn = Environment.GetEnvironmentVariable("CONNECTION_STRING");
+        var prevApiKeys = Environment.GetEnvironmentVariable("MINIGEO_API_KEYS");
+        const string testApiKey = "test-minigeo-api-key";
         Environment.SetEnvironmentVariable("CONNECTION_STRING", $"Data Source={dbPath}");
+        Environment.SetEnvironmentVariable("MINIGEO_API_KEYS", testApiKey);
         try
         {
             await using var factory = new WebApplicationFactory<Program>()
                 .WithWebHostBuilder(b => b.UseEnvironment("Development"));
             using var client = factory.CreateClient();
+            client.DefaultRequestHeaders.Add("X-Api-Key", testApiKey);
 
             // 1. Health & Seed status & Favicon
             var hz = await client.GetAsync("/healthz");
@@ -320,6 +324,7 @@ public class LogisticsAndIntegrationTests
         finally
         {
             Environment.SetEnvironmentVariable("CONNECTION_STRING", prevConn);
+            Environment.SetEnvironmentVariable("MINIGEO_API_KEYS", prevApiKeys);
             SqliteConnection.ClearAllPools();
             foreach (var f in new[] { dbPath, dbPath + "-shm", dbPath + "-wal" })
             {
