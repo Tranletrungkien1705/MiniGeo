@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { api, REGIONS } from '../api'
+import { api, downloadExport, exportCurrentTable, REGIONS } from '../api'
 import { BoundaryPreview, DetailDrawer, EnterpriseBarChart, EnterpriseDonutChart, Icon, Pagination } from '../components/EnterprisePrimitives'
-import { VinaWorkflowMap } from '../vinacore-ui/index.js'
+import { VinaWorkflowMap, useVinaPageExport } from '../vinacore-ui/index.js'
 
 export function Flash({ msg, onDismiss }) {
   if (!msg) return null
@@ -160,6 +160,12 @@ export function Dashboard() {
       .catch(e => setErr(e.message))
   }, [])
 
+  useVinaPageExport({
+    title: 'Tổng quan Địa giới & Hạ tầng Logistics VN 2025',
+    onExportExcel: () => downloadExport(api.exportExcelUrl(), 'MiniGeo-DiaGioi-2025.xlsx'),
+    onExportPdf: () => downloadExport(api.exportPdfUrl(), 'MiniGeo-DiaGioi-2025.pdf')
+  }, [])
+
   if (err) return <Flash msg={{ ok: false, text: `Lỗi tải dữ liệu tổng quan: ${err}` }} />
   if (!d) return <div className="card"><p className="muted">Đang tải dữ liệu hành chính & logistics 2025…</p></div>
 
@@ -256,8 +262,6 @@ export function Dashboard() {
           <div className="muted">Danh mục 2 cấp (34 Tỉnh/TP → Phường/Xã/Đặc khu), ánh xạ 63↔34, Cửa khẩu, Phân vùng Giá cước & Ma trận Lead-Time.</div>
         </div>
         <div className="sp" />
-        <a href={api.exportExcelUrl()} className="btn ghost sm">Xuất Excel (.xlsx)</a>
-        <a href={api.exportPdfUrl()} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
       </div>
 
       <div className="kpi-grid">
@@ -343,6 +347,23 @@ export function Provinces() {
     return filtered.slice(start, start + pageSize)
   }, [filtered, page, pageSize])
 
+  useVinaPageExport({
+    title: 'Danh sách 34 Tỉnh & Thành phố Trung ương (2025)',
+    onExportExcel: () => exportCurrentTable(
+      'xlsx',
+      'Danh sách 34 Tỉnh và Thành phố Trung ương 2025',
+      ['Mã', 'Tên Tỉnh / TP', 'Loại', 'Vùng', 'Mã CQT', 'Zone', 'Diện tích (km²)', 'Dân số', 'Phường/Xã', 'Sáp nhập từ'],
+      filtered.map(p => [p.code, p.name, p.kind, p.region, p.taxAuthorityCode || '', p.defaultZoneCode || '', p.areaKm2 || 0, p.population || 0, p.wards || 0, p.mergedFrom || 'Giữ nguyên']),
+      'TinhThanh2025'
+    ),
+    onExportPdf: () => exportCurrentTable(
+      'pdf',
+      'DANH SÁCH 34 TỈNH & THÀNH PHỐ TRUNG ƯƠNG (2025)',
+      ['Mã', 'Tên Tỉnh / TP', 'Loại', 'Vùng', 'Mã CQT', 'Zone', 'Phường/Xã', 'Sáp nhập từ'],
+      filtered.map(p => [p.code, p.name, p.kind, p.region, p.taxAuthorityCode || '—', p.defaultZoneCode || '—', p.wards || 0, p.mergedFrom || 'Giữ nguyên'])
+    )
+  }, [filtered])
+
   return (
     <>
       <div className="toolbar">
@@ -350,8 +371,6 @@ export function Provinces() {
         <div className="sp" />
         <select style={{ maxWidth: 160 }} value={region} onChange={e => setRegion(e.target.value)}><option value="">— Vùng miền —</option>{REGIONS.map(r => <option key={r} value={r}>Miền {r}</option>)}</select>
         <input style={{ maxWidth: 230 }} placeholder="Lọc tên tỉnh / mã / tỉnh cũ…" value={q} onChange={e => setQ(e.target.value)} />
-        <a href={api.exportExcelUrl(region || null)} className="btn ghost sm">Xuất Excel (.xlsx)</a>
-        <a href={api.exportPdfUrl(region || null)} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
       </div>
       {err && <Flash msg={{ ok: false, text: err }} />}
       <div className="card" style={{ padding: 0 }}>
@@ -402,6 +421,23 @@ export function WardsDirectory() {
       .catch(e => setErr(e.message))
   }, [provinceCode, kind, q, page, pageSize])
 
+  useVinaPageExport({
+    title: 'Danh mục Phường / Xã / Đặc khu (2025)',
+    onExportExcel: () => exportCurrentTable(
+      'xlsx',
+      'Danh mục Phường Xã Đặc khu 2025',
+      ['Mã ĐV', 'Tên Phường / Xã / Đặc khu', 'Phân loại', 'Tỉnh / Thành phố', 'Vùng', 'Quận / Huyện cũ', 'Sáp nhập từ', 'Địa hình / ODA'],
+      (data.items || []).map(w => [w.code, w.name, w.kind, w.provinceName, w.region, w.oldDistrict || '—', w.mergedFrom || '—', w.isRemoteOda ? `${w.geographyTier || 'ODA'} (ODA)` : (w.geographyTier || 'Đô thị')]),
+      'PhuongXa2025'
+    ),
+    onExportPdf: () => exportCurrentTable(
+      'pdf',
+      'DANH MỤC PHƯỜNG / XÃ / ĐẶC KHU (2025)',
+      ['Mã ĐV', 'Tên Phường / Xã', 'Phân loại', 'Tỉnh / TP', 'Quận/Huyện cũ', 'Địa hình / ODA'],
+      (data.items || []).map(w => [w.code, w.name, w.kind, w.provinceName, w.oldDistrict || '—', w.isRemoteOda ? `${w.geographyTier || 'ODA'} (ODA)` : (w.geographyTier || 'Đô thị')])
+    )
+  }, [data])
+
   return (
     <>
       <div className="toolbar">
@@ -421,8 +457,6 @@ export function WardsDirectory() {
           <option value="Kho trung chuyển">Kho trung chuyển</option>
         </select>
         <input style={{ maxWidth: 220 }} placeholder="Tìm tên phường/xã, huyện cũ…" value={q} onChange={e => { setQ(e.target.value); setPage(1) }} />
-        <a href={api.exportExcelUrl()} className="btn ghost sm">Xuất Excel (.xlsx)</a>
-        <a href={api.exportPdfUrl()} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
       </div>
       {err && <Flash msg={{ ok: false, text: err }} />}
       <div className="card" style={{ padding: 0 }}>
@@ -487,6 +521,23 @@ export function Hierarchy() {
     return flatProvinces.slice(start, start + pageSize)
   }, [flatProvinces, page, pageSize])
 
+  useVinaPageExport({
+    title: 'Cây Phân cấp Hành chính 2 Cấp & Đơn vị Cũ',
+    onExportExcel: () => exportCurrentTable(
+      'xlsx',
+      'Cây Phân cấp Hành chính 2 Cấp VN 2025',
+      ['Mã tỉnh', 'Tỉnh / Thành phố', 'Vùng', 'Trung tâm HC', 'Đơn vị tiền thân (63 tỉnh)', 'Số Phường/Xã'],
+      flatProvinces.map(p => [p.code, p.name, p.region, p.adminCenter || '', (p.oldUnits || []).join(', '), p.wardsCount ?? (p.wards || []).length]),
+      'PhanCap2Cap'
+    ),
+    onExportPdf: () => exportCurrentTable(
+      'pdf',
+      'CÂY PHÂN CẤP HÀNH CHÍNH 2 CẤP & ĐƠN VỊ CŨ',
+      ['Mã', 'Tỉnh / Thành phố', 'Vùng', 'Trung tâm HC', 'Đơn vị tiền thân', 'Phường/Xã'],
+      flatProvinces.map(p => [p.code, p.name, p.region, p.adminCenter || '', (p.oldUnits || []).join(', '), p.wardsCount ?? (p.wards || []).length])
+    )
+  }, [flatProvinces])
+
   if (err) return <Flash msg={{ ok: false, text: err }} />
   if (!tree) return <div className="card"><p className="muted">Đang tải cây hành chính…</p></div>
 
@@ -505,8 +556,6 @@ export function Hierarchy() {
           {REGIONS.map(r => <option key={r} value={r}>Miền {r}</option>)}
         </select>
         <input style={{ maxWidth: 220 }} placeholder="Lọc tỉnh hoặc tỉnh cũ…" value={q} onChange={e => setQ(e.target.value)} />
-        <a href={api.exportExcelUrl(region || null)} className="btn ghost sm">Xuất Excel (.xlsx)</a>
-        <a href={api.exportPdfUrl(region || null)} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
       </div>
 
       <div className="card" style={{ padding: 0 }}>

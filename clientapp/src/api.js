@@ -92,6 +92,41 @@ export const api = {
   exportDealersPdfUrl: (params) => `${base}/export/dealers.pdf${qs(params)}`
 }
 
+export async function downloadExport(url, fallbackName, opts = {}) {
+  const headers = opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}
+  const res = await fetch(url, {
+    method: opts.method || 'GET',
+    credentials: 'same-origin',
+    headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+  })
+  if (!res.ok) throw new Error(`Xuất tệp thất bại (HTTP ${res.status})`)
+  const blob = await res.blob()
+  const blobUrl = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = blobUrl
+  a.download = fallbackName
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 1500)
+}
+
+export function exportCurrentTable(kind, title, columns, rows, sheetName) {
+  const url = kind === 'xlsx' ? `${base}/export/table.xlsx` : `${base}/export/table.pdf`
+  const slug = String(title || 'minigeo-export')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+  return downloadExport(url, `${slug || 'minigeo-export'}.${kind}`, {
+    method: 'POST',
+    body: { title, columns, rows, sheetName }
+  })
+}
+
 export const REGIONS = ['Bắc', 'Trung', 'Nam']
 export const GATE_STATES = ['NormalOpen', 'PeakQueue', 'Congested', 'CustomsHold', 'EmergencyClosed']
 export const GATE_TYPES = ['Biên giới bộ', 'Cảng biển', 'Kho trung chuyển', 'Hàng không']

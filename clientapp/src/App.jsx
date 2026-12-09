@@ -1,13 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Routes, Route, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { api } from './api'
+import { api, downloadExport } from './api'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Dashboard, Hierarchy, Provinces, WardsDirectory } from './pages/DirectoryPages'
 import { Convert, Distance, Search } from './pages/ResolverPages'
 import { BorderGatesPage, EstimatorPage, FreightZonesPage, LeadTimesPage } from './pages/LogisticsPages'
 import { DealerLocatorPage } from './pages/DealerLocatorPage'
 import './vinacore-ui/styles/vinacore-responsive.css'
-import { VinaCopilotDrawer, VinaConsentCheckbox, submitVinaConsent } from './vinacore-ui'
+import {
+  VinaCopilotDrawer,
+  VinaConsentCheckbox,
+  VinaPageExportProvider,
+  submitVinaConsent,
+  useVinaPageExportContext
+} from './vinacore-ui'
 
 const MODULES = [
   {
@@ -72,8 +78,53 @@ function ShellLayout() {
   const [consentName, setConsentName] = useState('Chuyên viên Điều phối')
   const [consentVal, setConsentVal] = useState({ consentProfileAndLogin: false, consentPreferencesAndAiHistory: true })
   const [consentMsg, setConsentMsg] = useState('')
+  const [exportBusy, setExportBusy] = useState('')
+  const [session, setSession] = useState({
+    authenticated: false,
+    checked: false,
+    name: null,
+    email: null,
+    tenant: null,
+    roles: [],
+    ssoLoginUrl: '/api/auth/sso/login',
+    ssoRegisterUrl: 'https://minisso.onrender.com/register',
+    ssoPortalUrl: 'https://minisso.onrender.com/portal'
+  })
+  const consentDownOnBackdrop = useRef(false)
+  const { exportConfig } = useVinaPageExportContext()
   const loc = useLocation()
   const navigate = useNavigate()
+
+  const fetchSession = useCallback(async () => {
+    try {
+      const r = await fetch('/api/auth/session', { credentials: 'same-origin' })
+      if (r.ok) {
+        const data = await r.json()
+        setSession(prev => ({ ...prev, ...data, checked: true }))
+        return
+      }
+    } catch { /* ignore */ }
+    setSession(prev => ({ ...prev, checked: true }))
+  }, [])
+
+  useEffect(() => { fetchSession() }, [fetchSession])
+
+  const startSsoLogin = useCallback(() => {
+    const returnTo = `${window.location.pathname}${window.location.search}`
+    const base = session?.ssoLoginUrl || '/api/auth/sso/login'
+    window.location.assign(`${base}?returnTo=${encodeURIComponent(returnTo)}`)
+  }, [session?.ssoLoginUrl])
+
+  const handleLogout = async () => {
+    let ssoLogoutUrl = null
+    try {
+      const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+      const data = await res.json().catch(() => ({}))
+      ssoLogoutUrl = data?.ssoLogoutUrl || null
+    } catch { /* ignore */ }
+    setSession(prev => ({ ...prev, authenticated: false, name: null, email: null, tenant: null, roles: [] }))
+    if (ssoLogoutUrl) window.location.assign(ssoLogoutUrl)
+  }
 
   const syncWorkspaceRole = async (nextRole) => {
     setGeoRole(nextRole)
@@ -112,7 +163,24 @@ function ShellLayout() {
       .catch(() => setSeedInfo({ seedState: 'unknown' }))
   }, [])
 
-  const isLogisticsSection = activeMod.id === 'logistics' || loc.pathname.startsWith('/estimator')
+  const handleExport = async (kind) => {
+    if (exportBusy) return
+    setExportBusy(kind)
+    try {
+      const handler = kind === 'xlsx' ? exportConfig?.onExportExcel : exportConfig?.onExportPdf
+      if (typeof handler === 'function') {
+        await handler()
+      } else if (kind === 'xlsx') {
+        await downloadExport(api.exportExcelUrl(), 'MiniGeo-DiaGioi.xlsx')
+      } else {
+        await downloadExport(api.exportPdfUrl(), 'MiniGeo-DiaGioi.pdf')
+      }
+    } catch (e) {
+      alert(e?.message || 'Xuất tệp thất bại.')
+    } finally {
+      setExportBusy('')
+    }
+  }
 
   return (
     <div className="geo-shell">
@@ -129,19 +197,55 @@ function ShellLayout() {
             </div>
           </NavLink>
         </div>
-        <nav className="geo-top-tabs" aria-label="Phân hệ chính">
-          {MODULES.map(m => (
-            <button key={m.id} type="button" className={`geo-top-tab ${m.id === activeMod.id ? 'active' : ''}`}
-              onClick={() => { setNavFilter(''); if (!m.items.some(i => matchItem(i, loc.pathname))) navigate(m.items[0].to) }}>
-              <Icon name={m.icon} size={15} /><span>{m.label}</span>
-            </button>
-          ))}
-        </nav>
+        <div className="geo-top-context">
+          <span>{activeMod.label}</span>
+          <span style={{ opacity: 0.45 }}>/</span>
+          <strong>{activeItem?.label}</strong>
+        </div>
         <div className="geo-top-right">
+          <button
+            type="button"
+            className="geo-top-btn"
+            style={{ background: 'rgba(255,255,255,0.94)', color: 'var(--brand)', borderColor: '#fff', fontWeight: 700 }}
+            disabled={!!exportBusy}
+            onClick={() => handleExport('xlsx')}
+            title={`Xuất Excel (.xlsx) · ${exportConfig?.title || activeItem?.label}`}
+          >
+            <span>{exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
+          </button>
+          <button
+            type="button"
+            className="geo-top-btn"
+            style={{ background: 'rgba(255,255,255,0.94)', color: 'var(--brand)', borderColor: '#fff', fontWeight: 700 }}
+            disabled={!!exportBusy}
+            onClick={() => handleExport('pdf')}
+            title={`In / Tải PDF · ${exportConfig?.title || activeItem?.label}`}
+          >
+            <span>{exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}</span>
+          </button>
           <button type="button" className="geo-top-btn" onClick={() => setCmdOpen(true)}>
             <Icon name="search" size={14} /><span>Tìm nhanh</span><span className="geo-kbd">Ctrl+K</span>
           </button>
-          <a href="https://minisso.onrender.com/portal" target="_blank" rel="noreferrer" className="geo-top-btn">
+          {session.authenticated ? (
+            <>
+              <span className="geo-top-btn" style={{ cursor: 'default' }}>
+                {session.tenant ? `[${session.tenant}] ` : ''}{session.name || session.email || 'Tài khoản'}
+              </span>
+              <button type="button" className="geo-top-btn" onClick={handleLogout}>
+                <span>Đăng xuất</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="geo-top-btn" onClick={startSsoLogin}>
+                <span>Đăng nhập MiniSSO</span>
+              </button>
+              <a href={session.ssoRegisterUrl || 'https://minisso.onrender.com/register'} className="geo-top-btn">
+                <span>Đăng ký</span>
+              </a>
+            </>
+          )}
+          <a href={session.ssoPortalUrl || 'https://minisso.onrender.com/portal'} target="_blank" rel="noreferrer" className="geo-top-btn">
             <span>Portal</span><Icon name="external" size={13} />
           </a>
         </div>
@@ -152,9 +256,16 @@ function ShellLayout() {
         <aside className={`geo-sidebar ${collapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
           <div className="geo-sidebar-head">
             <span className="geo-sidebar-title">Luồng 4 Tầng Nghiệp vụ</span>
-            <button type="button" className="geo-collapse-btn" onClick={() => setCollapsed(v => !v)} aria-label="Thu gọn menu">
-              <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size={15} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button type="button" className="geo-collapse-btn" onClick={() => setCollapsed(v => !v)} aria-label="Thu gọn menu">
+                <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size={15} />
+              </button>
+              {mobileNavOpen && (
+                <button type="button" className="geo-collapse-btn" onClick={() => setMobileNavOpen(false)} aria-label="Đóng menu">
+                  ✕
+                </button>
+              )}
+            </div>
           </div>
           <div className="geo-sidebar-search">
             <input value={navFilter} onChange={e => setNavFilter(e.target.value)} placeholder="Lọc chức năng / Master…" />
@@ -187,8 +298,6 @@ function ShellLayout() {
               {seedInfo && seedInfo.seedState !== 'ok' && seedInfo.seedState !== 'unknown' && (
                 <div className="topbar-pill"><span className="muted">Seed:</span><b>{seedInfo.seedState}</b></div>
               )}
-              <a href={isLogisticsSection ? api.exportLogisticsExcelUrl() : api.exportExcelUrl()} className="btn xs ghost">Xuất Excel (.xlsx)</a>
-              <a href={isLogisticsSection ? api.exportLogisticsPdfUrl() : api.exportPdfUrl()} target="_blank" rel="noreferrer" className="btn xs ghost">In / Tải PDF</a>
               <select
                 aria-label="Vai trò phiên làm việc"
                 value={geoRole}
@@ -208,7 +317,14 @@ function ShellLayout() {
       </div>
 
       {consentOpen && (
-        <div className="modal-bg" onClick={() => setConsentOpen(false)}>
+        <div
+          className="modal-bg"
+          onMouseDown={e => { consentDownOnBackdrop.current = e.target === e.currentTarget }}
+          onClick={e => {
+            if (consentDownOnBackdrop.current && e.target === e.currentTarget) setConsentOpen(false)
+            consentDownOnBackdrop.current = false
+          }}
+        >
           <div className="modal" role="dialog" aria-modal="true" aria-label="Đồng thuận NĐ 13/2023" onClick={e => e.stopPropagation()}>
             <div className="modal-head">
               <h2>Quản lý Đồng thuận Dữ liệu Cá nhân (NĐ 13/2023)</h2>
@@ -263,9 +379,10 @@ function ShellLayout() {
       )}
 
       <VinaCopilotDrawer
-        key={geoRole}
+        key={session?.email || geoRole}
         botName="GeoLocatorCopilot"
-        roleLabel={geoRole}
+        ssoLoginUrl="/api/auth/sso/login"
+        roleLabel={(session?.roles && session.roles.length > 0 ? session.roles.join(', ') : geoRole)}
         providerLabel="Gemini 3.5 Flash"
         welcomeMessage="Xin chào! Tôi là GeoLocatorCopilot (Gemini 3.5 Flash AI v1.2.0) — trợ lý Địa giới 34 Tỉnh 2025, Cửa khẩu & Mạng lưới Đại lý 3S của MiniGeo. Hãy hỏi tìm đại lý gần nhất, chuyển đổi 63↔34 tỉnh, kiểm tra vùng phủ cước ODA hoặc tạo phiếu điều phối."
         suggestedPrompts={[
@@ -283,21 +400,23 @@ function ShellLayout() {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<ShellLayout />}>
-        <Route index element={<Dashboard />} />
-        <Route path="provinces" element={<Provinces />} />
-        <Route path="wards" element={<WardsDirectory />} />
-        <Route path="hierarchy" element={<Hierarchy />} />
-        <Route path="search" element={<Search />} />
-        <Route path="convert" element={<Convert />} />
-        <Route path="border-gates" element={<BorderGatesPage />} />
-        <Route path="freight-zones" element={<FreightZonesPage />} />
-        <Route path="lead-times" element={<LeadTimesPage />} />
-        <Route path="estimator" element={<EstimatorPage />} />
-        <Route path="dealer-locator" element={<DealerLocatorPage />} />
-        <Route path="distance" element={<Distance />} />
-      </Route>
-    </Routes>
+    <VinaPageExportProvider>
+      <Routes>
+        <Route path="/" element={<ShellLayout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="provinces" element={<Provinces />} />
+          <Route path="wards" element={<WardsDirectory />} />
+          <Route path="hierarchy" element={<Hierarchy />} />
+          <Route path="search" element={<Search />} />
+          <Route path="convert" element={<Convert />} />
+          <Route path="border-gates" element={<BorderGatesPage />} />
+          <Route path="freight-zones" element={<FreightZonesPage />} />
+          <Route path="lead-times" element={<LeadTimesPage />} />
+          <Route path="estimator" element={<EstimatorPage />} />
+          <Route path="dealer-locator" element={<DealerLocatorPage />} />
+          <Route path="distance" element={<Distance />} />
+        </Route>
+      </Routes>
+    </VinaPageExportProvider>
   )
 }

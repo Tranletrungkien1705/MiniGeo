@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, GATE_STATES, GATE_TYPES, REGIONS, SERVICE_LEVELS } from '../api'
+import { api, downloadExport, exportCurrentTable, GATE_STATES, GATE_TYPES, REGIONS, SERVICE_LEVELS } from '../api'
 import { Icon, Modal, Pagination } from '../components/EnterprisePrimitives'
 import { Flash, stateBadgeClass } from './DirectoryPages'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const EMPTY_GATE = {
   code: '', customsCode: '', name: '', gateType: 'Biên giới bộ', borderCountry: 'CN',
@@ -60,6 +61,16 @@ export function BorderGatesPage() {
   }, [])
 
   useEffect(() => { load() }, [q, gateType, stateFilter, page, pageSize])
+
+  useVinaPageExport({
+    title: tab === 'reroute' ? 'Giám sát Tắc biên & Tự động Đổi tuyến' : 'Danh mục Cửa khẩu, Cảng biển & Kho Hub',
+    onExportExcel: () => tab === 'reroute'
+      ? exportCurrentTable('xlsx', 'Giám sát Tắc biên và Tự động Đổi tuyến', ['Mã', 'Cửa khẩu / Cảng', 'Loại', 'Tỉnh', 'Trạng thái', 'Trễ (giờ)', 'Cửa khẩu Dự phòng'], allGateCodes.map(g => [g.code, g.name, g.gateType, g.provinceName, g.operationalState, g.congestionDelayHours, g.alternativeGateCode || '—']), 'TacBienAutoReroute')
+      : exportCurrentTable('xlsx', 'Danh mục Cửa khẩu Cảng biển Hub', ['Mã', 'Mã HQ', 'Tên Cửa khẩu / Cảng', 'Loại hình', 'Quốc gia', 'Tỉnh', 'Thông quan (h)', 'Trễ (h)', 'Trạng thái'], (data.items || []).map(g => [g.code, g.customsCode || '', g.name, g.gateType, g.borderCountry || 'VN', g.provinceName, g.avgClearanceHours, g.congestionDelayHours, g.operationalState]), 'CuaKhauHub'),
+    onExportPdf: () => tab === 'reroute'
+      ? exportCurrentTable('pdf', 'GIÁM SÁT TẮC BIÊN & TỰ ĐỘNG ĐỔI TUYẾN', ['Mã', 'Cửa khẩu / Cảng', 'Tỉnh', 'Trạng thái', 'Trễ (h)', 'Dự phòng'], allGateCodes.map(g => [g.code, g.name, g.provinceName, g.operationalState, `+${g.congestionDelayHours}h`, g.alternativeGateCode || '—']))
+      : exportCurrentTable('pdf', 'DANH MỤC CỬA KHẨU, CẢNG BIỂN & KHO HUB', ['Mã', 'Tên Cửa khẩu / Cảng', 'Loại', 'Tỉnh', 'Thông quan', 'Trễ', 'Trạng thái'], (data.items || []).map(g => [g.code, g.name, g.gateType, g.provinceName, `${g.avgClearanceHours}h`, `+${g.congestionDelayHours}h`, g.operationalState]))
+  }, [tab, data, allGateCodes])
 
   const openCreate = () => {
     setEditingCode(null)
@@ -147,8 +158,6 @@ export function BorderGatesPage() {
           {GATE_STATES.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
         <button type="button" className="btn sm" onClick={openCreate}>+ Thêm Cửa khẩu / Cảng</button>
-        <a href={api.exportLogisticsExcelUrl()} className="btn ghost sm">Xuất Excel (.xlsx)</a>
-        <a href={api.exportLogisticsPdfUrl()} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
       </div>
 
       <Flash msg={flash} onDismiss={() => setFlash(null)} />
@@ -306,6 +315,23 @@ export function FreightZonesPage() {
 
   useEffect(() => { load() }, [q, originRegion, page, pageSize])
 
+  useVinaPageExport({
+    title: 'Phân vùng Giá cước Vận tải (Freight Zones Z1–Z6)',
+    onExportExcel: () => exportCurrentTable(
+      'xlsx',
+      'Phân vùng Giá cước Vận tải Z1-Z6',
+      ['Mã Zone', 'Tên Phân vùng', 'Xuất phát', 'Hạng đích', 'DIM', 'Cơ bản (đ)', 'Vượt kg (đ)', 'BAF %', 'ODA (đ)', 'COD %', 'Tối thiểu (đ)'],
+      (data.items || []).map(z => [z.zoneCode, z.name, z.originRegion, z.destTier, z.volumetricDivisor, z.baseRateVnd, z.perExtraKgVnd, z.fuelSurchargePct, z.odaSurchargeVnd, z.codFeePct, z.minFeeVnd]),
+      'BieuCuocZone'
+    ),
+    onExportPdf: () => exportCurrentTable(
+      'pdf',
+      'PHÂN VÙNG GIÁ CƯỚC VẬN TẢI (Z1–Z6)',
+      ['Mã Zone', 'Tên Phân vùng', 'Xuất phát', 'Hạng đích', 'Cơ bản (đ)', 'Vượt kg', 'BAF %', 'ODA (đ)', 'Tối thiểu'],
+      (data.items || []).map(z => [z.zoneCode, z.name, z.originRegion, z.destTier, z.baseRateVnd.toLocaleString('vi-VN'), z.perExtraKgVnd.toLocaleString('vi-VN'), `${z.fuelSurchargePct}%`, z.odaSurchargeVnd.toLocaleString('vi-VN'), z.minFeeVnd.toLocaleString('vi-VN')])
+    )
+  }, [data])
+
   const openCreate = () => { setEditingCode(null); setForm(EMPTY_ZONE); setModalOpen(true) }
   const openEdit = (z) => { setEditingCode(z.zoneCode); setForm({ ...z }); setModalOpen(true) }
 
@@ -360,8 +386,6 @@ export function FreightZonesPage() {
           {REGIONS.map(r => <option key={r} value={r}>Miền {r}</option>)}
         </select>
         <button type="button" className="btn sm" onClick={openCreate}>+ Thêm Vùng cước</button>
-        <a href={api.exportLogisticsExcelUrl()} className="btn ghost sm">Xuất Excel (.xlsx)</a>
-        <a href={api.exportLogisticsPdfUrl()} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
       </div>
 
       <Flash msg={flash} onDismiss={() => setFlash(null)} />
@@ -499,6 +523,27 @@ export function LeadTimesPage() {
 
   useEffect(() => { load() }, [q, origin, dest, serviceLevel, page, pageSize])
 
+  useVinaPageExport({
+    title: tab === 'heatmap' ? 'Heatmap Lead-Time 34×34 Tỉnh & Lưu bãi' : 'Ma trận Lead-Time & Cut-Off SLA Tuyến vận chuyển',
+    onExportExcel: () => tab === 'heatmap'
+      ? exportCurrentTable(
+          'xlsx',
+          'Heatmap Lead-Time 34x34 và Rủi ro Lưu bãi',
+          ['Từ Tỉnh', ...heatProvs.map(dp => `${dp.code} ${dp.name}`)],
+          heatProvs.map(op => [`${op.code} ${op.name}`, ...heatProvs.map(dp => `${estimateCell(op, dp).hours}h`)]),
+          'HeatmapLeadTime'
+        )
+      : downloadExport(api.exportLogisticsExcelUrl(), 'MiniGeo-LogisticsMatrix.xlsx'),
+    onExportPdf: () => tab === 'heatmap'
+      ? exportCurrentTable(
+          'pdf',
+          'HEATMAP LEAD-TIME 34×34 & RỦI RO LƯU BÃI',
+          ['Từ \\ Đến', ...heatProvs.map(dp => dp.code)],
+          heatProvs.map(op => [`${op.code} ${op.name}`, ...heatProvs.map(dp => `${estimateCell(op, dp).hours}h`)])
+        )
+      : downloadExport(api.exportLogisticsPdfUrl(), 'MiniGeo-LogisticsMatrix.pdf')
+  }, [tab, heatProvs, allLeads, gates])
+
   const openCreate = () => { setEditingId(null); setForm(EMPTY_LEAD); setModalOpen(true) }
   const openEdit = (m) => {
     setEditingId(m.id)
@@ -568,8 +613,6 @@ export function LeadTimesPage() {
           {SERVICE_LEVELS.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
         <button type="button" className="btn sm" onClick={openCreate}>+ Thêm Tuyến SLA</button>
-        <a href={api.exportLogisticsExcelUrl()} className="btn ghost sm">Xuất Excel (.xlsx)</a>
-        <a href={api.exportLogisticsPdfUrl()} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
       </div>
 
       <Flash msg={flash} onDismiss={() => setFlash(null)} />
@@ -803,6 +846,12 @@ export function EstimatorPage() {
     cod: form.codAmountVnd
   }
 
+  useVinaPageExport({
+    title: 'Dự toán Giá cước & Lead-Time Vận tải',
+    onExportExcel: () => downloadExport(api.exportEstimateExcelUrl(exportParams), `MiniGeo-BaoGia-${form.originProvinceCode}-${form.destProvinceCode}.xlsx`),
+    onExportPdf: () => downloadExport(api.exportEstimatePdfUrl(exportParams), `MiniGeo-BaoGia-${form.originProvinceCode}-${form.destProvinceCode}.pdf`)
+  }, [form])
+
   return (
     <>
       <div className="toolbar">
@@ -811,8 +860,6 @@ export function EstimatorPage() {
           <div className="muted">Tính trực tiếp từ bảng Biểu cước Zone, Trọng lượng quy đổi DIM, Thông quan & Tắc nghẽn Cửa khẩu, ODA và Ma trận Lead-Time.</div>
         </div>
         <div className="sp" />
-        <a href={api.exportEstimateExcelUrl(exportParams)} className="btn ghost sm">Xuất Báo giá Excel (.xlsx)</a>
-        <a href={api.exportEstimatePdfUrl(exportParams)} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải Báo giá PDF</a>
       </div>
 
       {err && <Flash msg={{ ok: false, text: err }} onDismiss={() => setErr(null)} />}
@@ -922,10 +969,6 @@ export function EstimatorPage() {
                 <div className="detail-kv"><div className="detail-kv-label">Cự ly / Giờ Cut-off</div><div className="detail-kv-val tnum">{res.roadDistanceKm.toLocaleString('vi-VN')} km · {res.cutOffTime}</div></div>
                 <div className="detail-kv"><div className="detail-kv-label">Xe chạy + Thông quan</div><div className="detail-kv-val tnum">{res.baseTransitHours}h + {res.borderClearanceHours}h</div></div>
                 <div className="detail-kv"><div className="detail-kv-label">Trễ tắc biên / Hiệu lực</div><div className="detail-kv-val tnum">+{res.congestionDelayHours}h → <b>{res.effectiveLeadTimeHours}h</b></div></div>
-              </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-                <a href={api.exportEstimateExcelUrl(exportParams)} className="btn ghost sm">Tải Báo giá Excel (.xlsx)</a>
-                <a href={api.exportEstimatePdfUrl(exportParams)} target="_blank" rel="noreferrer" className="btn sm">In / Tải Báo giá PDF</a>
               </div>
             </div>
           </div>

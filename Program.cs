@@ -1,12 +1,17 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using MiniGeo.Data;
 using MiniGeo.Services;
 using Serilog;
 using VinaCore.Core;
+using VinaCore.Core.Auth;
 
+JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 FleetObs.ConfigureLogger("minigeo");
 LowMemPdfWriter.EnsureFontResolver();
@@ -26,6 +31,35 @@ builder.Services.AddScoped<IGeoService, GeoService>();
 builder.Services.AddScoped<ILogisticsService, LogisticsService>();
 builder.Services.AddScoped<IDealerLocatorService, DealerLocatorService>();
 builder.Services.AddScoped<IGeoExportService, GeoExportService>();
+builder.Services.AddHttpClient();
+
+var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
+var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "service-secret-demo";
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+{
+    o.Authority = ssoAuthority;
+    o.RequireHttpsMetadata = ssoAuthority.StartsWith("https");
+    o.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidIssuer = ssoAuthority,
+        ValidateAudience = false,
+        ValidateLifetime = true,
+        NameClaimType = "name",
+        RoleClaimType = "role"
+    };
+    o.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = ctx =>
+        {
+            if (string.IsNullOrEmpty(ctx.Token) && ctx.Request.Cookies.TryGetValue("vc_access_token", out var cookieToken))
+                ctx.Token = cookieToken;
+            return Task.CompletedTask;
+        }
+    };
+});
+builder.Services.AddAuthorization();
+
 builder.Services.AddFleetObs();
 builder.Services.AddMiniGeoVinaPlatform(conn);
 builder.Services.AddControllers();
@@ -34,7 +68,7 @@ var app = builder.Build();
 
 var fwdOptions = new ForwardedHeadersOptions
 {
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost
 };
 fwdOptions.KnownNetworks.Clear();
 fwdOptions.KnownProxies.Clear();
@@ -87,6 +121,8 @@ FleetObs.ReportLicense(Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "h
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
 
 const string FaviconSvg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='#0369a1'/><text x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-size='14' font-weight='bold'>MG</text></svg>";
 app.MapGet("/favicon.ico", () => Results.Bytes(Encoding.UTF8.GetBytes(FaviconSvg), "image/svg+xml"));
@@ -146,6 +182,11 @@ app.MapPost("/api/v1/auth/workspace-session", (
     return Results.Ok(new { ok = true, userId, fullName, role, roles = GeoLocatorCopilotPlatformExtensions.MapRole(role) });
 });
 
+app.MapVinaSsoAuthEndpoints(o =>
+{
+    o.Authority = ssoAuthority;
+    o.LegacyPasswordClientSecret = ssoClientSecret;
+});
 app.MapControllers();
 app.UseVinaCorePlatform();
 app.MapFallbackToFile("index.html");

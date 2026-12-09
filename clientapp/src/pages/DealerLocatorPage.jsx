@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { api } from '../api'
+import { api, downloadExport, exportCurrentTable } from '../api'
 import { Icon, Modal, Pagination } from '../components/EnterprisePrimitives'
+import { useVinaPageExport } from '../vinacore-ui'
 
 const LAT_MIN = 8.2
 const LAT_MAX = 23.6
@@ -203,6 +204,27 @@ export function DealerLocatorPage() {
   const originPt = projectLatLng(originLat, originLng)
   const topNearest = nearestRes?.items?.[0]
 
+  useVinaPageExport({
+    title: tab === 'inquiries' ? 'Yêu cầu Đặt lịch & Điều phối Đại lý' : 'Mạng lưới Đại lý 3S/1S & Geo-Fencing',
+    onExportExcel: () => tab === 'inquiries'
+      ? exportCurrentTable(
+          'xlsx',
+          'Yêu cầu Đặt lịch và Điều phối Đại lý',
+          ['Mã YC', 'Khách hàng', 'SĐT', 'Dòng xe / Sản phẩm', 'Loại DV', 'Đại lý điều phối', 'Cự ly (km)', 'Trạng thái'],
+          (inqData.items || []).map(i => [i.requestCode, i.customerName, i.customerPhone, i.productOrVehicle, i.serviceType, i.dealerCode, i.distanceKm, i.status]),
+          'YeuCauDaiLy'
+        )
+      : downloadExport(api.exportDealersExcelUrl({ provinceCode: provinceFilter, tier: tierFilter }), 'MiniGeo-DaiLy3S.xlsx'),
+    onExportPdf: () => tab === 'inquiries'
+      ? exportCurrentTable(
+          'pdf',
+          'YÊU CẦU ĐẶT LỊCH & ĐIỀU PHỐI ĐẠI LÝ',
+          ['Mã YC', 'Khách hàng', 'SĐT', 'Dòng xe', 'Loại DV', 'Đại lý', 'Cự ly', 'Trạng thái'],
+          (inqData.items || []).map(i => [i.requestCode, i.customerName, i.customerPhone, i.productOrVehicle, i.serviceType, i.dealerCode, `${i.distanceKm} km`, i.status])
+        )
+      : downloadExport(api.exportDealersPdfUrl({ provinceCode: provinceFilter, tier: tierFilter }), 'MiniGeo-DaiLy3S.pdf')
+  }, [tab, provinceFilter, tierFilter, inqData])
+
   return (
     <>
       <div className="card">
@@ -212,8 +234,6 @@ export function DealerLocatorPage() {
             <div className="muted">Định vị đại lý gần nhất theo tọa độ Haversine (R=6.371 km), vùng bán kính Geo-Fence và điều phối lái thử / bảo hành</div>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <a href={api.exportDealersExcelUrl({ provinceCode: provinceFilter, tier: tierFilter })} className="btn sm ghost">Xuất Excel (.xlsx)</a>
-            <a href={api.exportDealersPdfUrl({ provinceCode: provinceFilter, tier: tierFilter })} target="_blank" rel="noreferrer" className="btn sm ghost">In / Tải PDF</a>
             <button type="button" className="btn sm ghost" onClick={() => setInqModal(true)}>Đặt lịch Lái thử / Dịch vụ</button>
             <button type="button" className="btn sm" onClick={openCreateModal}>+ Thêm Đại lý</button>
           </div>

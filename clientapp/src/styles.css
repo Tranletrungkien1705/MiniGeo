@@ -57,17 +57,20 @@ h2 { font-size: 15.5px; font-weight: 700; margin: 0 0 10px; }
 .geo-brand-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
 .geo-brand-sub { font-size: 10.5px; color: rgba(255,255,255,0.78); font-weight: 500; }
 
-.geo-top-tabs { display: flex; align-items: stretch; gap: 2px; height: 100%; overflow-x: auto; flex: 1; padding: 0 6px; scrollbar-width: none; min-width: 0; }
-.geo-top-tabs::-webkit-scrollbar { display: none; }
-.geo-top-tab {
-  border: none; background: transparent; color: rgba(255,255,255,0.86);
-  padding: 0 12px; font-family: inherit; font-size: 13px; font-weight: 600;
-  cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-  position: relative; transition: color .14s, background .14s;
+.geo-top-context {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  padding: 0 10px;
+  overflow: hidden;
+  font-size: 12.5px;
+  color: rgba(255,255,255,0.78);
 }
-.geo-top-tab:hover { color: #fff; background: rgba(255,255,255,0.1); }
-.geo-top-tab.active { color: #fff; font-weight: 700; }
-.geo-top-tab.active::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; background: #fff; border-radius: 3px 3px 0 0; }
+.geo-top-context span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.geo-top-context strong { color: #fff; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 900px) { .geo-top-context { display: none; } }
 
 .geo-top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .geo-top-btn {
@@ -255,8 +258,9 @@ tbody tr.subrow td { background: #f8fafc; padding: 10px 16px; }
   .geo-shell, .geo-body, .geo-main, .content-body { min-width: 0; max-width: 100%; overflow-x: clip; }
   .geo-topbar { height: auto; min-height: 54px; padding: 8px 12px; gap: 8px; flex-wrap: wrap; row-gap: 6px; }
   .geo-brand-sub { display: none; }
-  .geo-top-tabs { order: 3; flex: 1 1 100%; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-  .geo-top-btn span:not(.geo-kbd) { display: none; }
+  .geo-top-right { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; gap: 5px; }
+  .geo-top-btn { padding: 5px 8px; font-size: 11.5px; }
+  .geo-kbd { display: none; }
   .geo-subbar { padding: 10px 12px; }
   .content-body { padding: 12px; }
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

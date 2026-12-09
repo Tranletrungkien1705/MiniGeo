@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, useLocation, useSearchParams } from 'react-router-dom'
-import { api } from '../api'
+import { api, exportCurrentTable } from '../api'
 import { Pagination } from '../components/EnterprisePrimitives'
 import { Flash, ProvinceDrawer } from './DirectoryPages'
+import { useVinaPageExport } from '../vinacore-ui'
 
 export function Search() {
   const [q, setQ] = useState('')
@@ -42,13 +43,40 @@ export function Search() {
     } catch (e) { setErr(e.message) }
   }
 
+  useVinaPageExport({
+    title: 'Tìm kiếm & Chuẩn hóa Địa chỉ 2025',
+    onExportExcel: () => exportCurrentTable(
+      'xlsx',
+      'Kết quả Tìm kiếm và Chuẩn hóa Địa chỉ 2025',
+      ['Loại', 'Tên đơn vị', 'Chi tiết', 'Mã tỉnh'],
+      hits.length > 0
+        ? hits.map(h => [h.type, h.name, h.detail, h.code || '—'])
+        : auto.length > 0
+          ? auto.map(a => [a.level, a.label, a.subLabel, a.code || '—'])
+          : lookupRes
+            ? [['AddressLookup', lookupRes.canonicalAddress || addr, lookupRes.note || '', lookupRes.provinceCode || '—']]
+            : [['Gợi ý', q || addr, 'Chưa có kết quả tìm kiếm', '—']],
+      'TimKiemDiaChi'
+    ),
+    onExportPdf: () => exportCurrentTable(
+      'pdf',
+      'TÌM KIẾM & CHUẨN HÓA ĐỊA CHỈ 2025',
+      ['Loại', 'Tên đơn vị', 'Chi tiết', 'Mã tỉnh'],
+      hits.length > 0
+        ? hits.map(h => [h.type, h.name, h.detail, h.code || '—'])
+        : auto.length > 0
+          ? auto.map(a => [a.level, a.label, a.subLabel, a.code || '—'])
+          : lookupRes
+            ? [['AddressLookup', lookupRes.canonicalAddress || addr, lookupRes.note || '', lookupRes.provinceCode || '—']]
+            : [['Gợi ý', q || addr, 'Chưa có kết quả tìm kiếm', '—']]
+    )
+  }, [hits, auto, lookupRes, q, addr])
+
   return (
     <>
       <div className="toolbar">
         <div><h1>Tìm kiếm & Chuẩn hóa Địa chỉ 2025</h1><div className="muted">Gợi ý Autocomplete tức thời (không dấu/có dấu) và chuẩn hóa địa chỉ cũ sang chuẩn 2 cấp + Mã CQT TT78.</div></div>
         <div className="sp" />
-        <a href={api.exportExcelUrl()} className="btn ghost sm">Xuất Excel (.xlsx)</a>
-        <a href={api.exportPdfUrl()} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
       </div>
       {err && <Flash msg={{ ok: false, text: err }} onDismiss={() => setErr(null)} />}
 
@@ -246,6 +274,25 @@ export function Convert() {
     return oldList.find(o => o.oldCode === selectedConvert.oldCode || o.oldName === selectedConvert.oldName) || null
   }, [oldList, selectedConvert])
 
+  useVinaPageExport({
+    title: tab === 'oldToNew' ? 'Bảng Chuyển đổi 63 Tỉnh cũ sang 34 Tỉnh mới'
+      : tab === 'newToOld' ? 'Tra cứu 34 Tỉnh mới & Đơn vị Tiền thân'
+      : tab === 'batch' ? 'Kết quả Chuẩn hóa Địa chỉ Hàng loạt'
+      : 'Hàng đợi Ngoại lệ Chuẩn hóa Địa chỉ',
+    onExportExcel: () => {
+      if (tab === 'oldToNew') return exportCurrentTable('xlsx', 'Chuyển đổi 63 Tỉnh cũ sang 34 Tỉnh mới', ['Mã GSO cũ', 'Tỉnh / Thành cũ', 'Mã 2025', 'Tỉnh / TP Mới', 'Vùng', 'Trung tâm HC', 'Mã CQT', 'Trạng thái'], filteredOld.map(o => [o.oldCode || '—', o.oldName, o.newCode, o.newProvince, o.region, o.adminCenter || '—', o.taxAuthorityCode || '—', o.isMerged ? 'Hợp nhất' : 'Giữ nguyên']), 'ChuyenDoi63_34')
+      if (tab === 'newToOld') return exportCurrentTable('xlsx', `Phường Xã trực thuộc ${newDetail?.name || selectedNewCode}`, ['Mã', 'Tên đơn vị', 'Quận/Huyện cũ', 'Loại'], (newDetail?.wards || []).map(w => [w.code, w.name, w.oldDistrict || '—', w.kind]), 'TienThan2025')
+      if (tab === 'batch') return exportCurrentTable('xlsx', 'Kết quả Chuẩn hóa Địa chỉ Hàng loạt', ['Địa chỉ gốc', 'Địa chỉ chuẩn VN 2025', 'Mã tỉnh', 'Mã CQT', 'Zone', 'Tin cậy %', 'Ghi chú'], (batchRes?.results || []).map(r => [r.input, r.canonicalAddress || '—', r.provinceCode || '—', r.taxAuthorityCode || '—', r.defaultZoneCode || '—', Math.round((r.confidenceScore || 0) * 100), r.note || '']), 'BatchLookup')
+      return exportCurrentTable('xlsx', 'Hàng đợi Ngoại lệ Chuẩn hóa Địa chỉ', ['Địa chỉ gốc', 'Nguyên nhân', 'Mã tỉnh đích', 'Trạng thái', 'Địa chỉ chuẩn hóa'], exceptions.map(ex => [ex.rawAddress, ex.reason, ex.targetCode, ex.status === 'Resolved' ? 'Đã chuẩn hóa' : 'Chờ xử lý', ex.resolvedAddress || '—']), 'NgoaiLeDiaChi')
+    },
+    onExportPdf: () => {
+      if (tab === 'oldToNew') return exportCurrentTable('pdf', 'CHUYỂN ĐỔI 63 TỈNH CŨ ↔ 34 TỈNH MỚI (2025)', ['Mã cũ', 'Tỉnh cũ', 'Mã 2025', 'Tỉnh mới', 'Trung tâm HC', 'Mã CQT', 'Biến đổi'], filteredOld.map(o => [o.oldCode || '—', o.oldName, o.newCode, o.newProvince, o.adminCenter || '—', o.taxAuthorityCode || '—', o.isMerged ? 'Hợp nhất' : 'Giữ nguyên']))
+      if (tab === 'newToOld') return exportCurrentTable('pdf', `TRỰC THUỘC ${(newDetail?.name || selectedNewCode).toUpperCase()}`, ['Mã', 'Tên đơn vị', 'Quận/Huyện cũ', 'Loại'], (newDetail?.wards || []).map(w => [w.code, w.name, w.oldDistrict || '—', w.kind]))
+      if (tab === 'batch') return exportCurrentTable('pdf', 'CHUẨN HÓA ĐỊA CHỈ HÀNG LOẠT', ['Địa chỉ gốc', 'Địa chỉ chuẩn 2025', 'Mã tỉnh', 'Zone', 'Tin cậy'], (batchRes?.results || []).map(r => [r.input, r.canonicalAddress || '—', r.provinceCode || '—', r.defaultZoneCode || '—', `${Math.round((r.confidenceScore || 0) * 100)}%`]))
+      return exportCurrentTable('pdf', 'HÀNG ĐỢI NGOẠI LỆ CHUẨN HÓA ĐỊA CHỈ', ['Địa chỉ gốc', 'Nguyên nhân', 'Tỉnh đích', 'Trạng thái'], exceptions.map(ex => [ex.rawAddress, ex.reason, ex.targetCode, ex.status === 'Resolved' ? 'Đã chuẩn hóa' : 'Chờ xử lý']))
+    }
+  }, [tab, filteredOld, newDetail, selectedNewCode, batchRes, exceptions])
+
   return (
     <>
       <div className="toolbar">
@@ -254,8 +301,6 @@ export function Convert() {
           <div className="muted">Tra cứu mã GSO cũ/mới, mã CQT TT78, danh sách tỉnh tiền thân và chuẩn hóa địa chỉ hàng loạt kèm điểm tin cậy.</div>
         </div>
         <div className="sp" />
-        <a href={api.exportExcelUrl()} className="btn ghost sm">Xuất Excel (.xlsx)</a>
-        <a href={api.exportPdfUrl()} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
       </div>
 
       {err && <Flash msg={{ ok: false, text: err }} onDismiss={() => setErr(null)} />}
@@ -512,14 +557,29 @@ export function Distance() {
 
   useEffect(() => { calc() }, [from, to])
 
+  useVinaPageExport({
+    title: 'Tính Khoảng cách & Phương vị Haversine',
+    onExportExcel: () => exportCurrentTable(
+      'xlsx',
+      'Tính Khoảng cách và Phương vị Haversine',
+      ['Tỉnh đi', 'Tỉnh đến', 'Khoảng cách chim bay (km)', 'Phương vị', 'Ước tính đường bộ (giờ)'],
+      res ? [[res.fromName, res.toName, res.distanceKm, res.bearing, res.estimatedHours]] : [[from, to, 0, '—', 0]],
+      'KhoangCachHaversine'
+    ),
+    onExportPdf: () => exportCurrentTable(
+      'pdf',
+      'TÍNH KHOẢNG CÁCH & PHƯƠNG VỊ HAVERSINE',
+      ['Tỉnh đi', 'Tỉnh đến', 'Khoảng cách (km)', 'Phương vị', 'Ước tính (giờ)'],
+      res ? [[res.fromName, res.toName, res.distanceKm, res.bearing, res.estimatedHours]] : [[from, to, 0, '—', 0]]
+    )
+  }, [from, to, res])
+
   return (
     <>
       <div className="toolbar">
         <div><h1>Tính Khoảng cách & Phương vị (Haversine)</h1><div className="muted">Tính khoảng cách đường chim bay, hướng di chuyển và thời gian ước tính giữa các ĐVHC cấp tỉnh.</div></div>
         <div className="sp" />
         <NavLink to={`/estimator?from=${from}&to=${to}`} className="btn sm">Tính cước & Lead-Time tuyến này →</NavLink>
-        <a href={api.exportExcelUrl()} className="btn ghost sm">Xuất Excel (.xlsx)</a>
-        <a href={api.exportPdfUrl()} target="_blank" rel="noreferrer" className="btn ghost sm">In / Tải PDF</a>
       </div>
       {err && <Flash msg={{ ok: false, text: err }} onDismiss={() => setErr(null)} />}
       <div className="card">

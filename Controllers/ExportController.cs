@@ -91,4 +91,22 @@ public class ExportController(IGeoExportService exportSvc, ILogisticsService log
         var bytes = await exportSvc.ExportDealersPdfAsync(provinceCode, tier);
         return File(bytes, "application/pdf", $"MiniGeo-DaiLy3S-{DateTime.Today:yyyyMMdd}.pdf");
     }
+
+    [HttpPost("table.xlsx")]
+    public IActionResult ExportTableExcel([FromBody] GeoExportTableRequest req)
+    {
+        if (req.Columns is null || req.Columns.Count == 0)
+            return BadRequest(new { error = "Cần danh sách Columns." });
+        var bytes = exportSvc.ExportTableExcel(req);
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"MiniGeo-DuLieu-{DateTime.Today:yyyyMMdd}.xlsx");
+    }
+
+    [HttpPost("table.pdf")]
+    public IActionResult ExportTablePdf([FromBody] GeoExportTableRequest req)
+    {
+        if (req.Columns is null || req.Columns.Count == 0)
+            return BadRequest(new { error = "Cần danh sách Columns." });
+        var bytes = exportSvc.ExportTablePdf(req);
+        return File(bytes, "application/pdf", $"MiniGeo-DuLieu-{DateTime.Today:yyyyMMdd}.pdf");
+    }
 }

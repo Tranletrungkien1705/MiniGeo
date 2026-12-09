@@ -1,8 +1,13 @@
+using System.Text.Json;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using MiniGeo.Data;
+using VinaCore.Core.Excel;
+using VinaCore.Core.Pdf;
 
 namespace MiniGeo.Services;
+
+public sealed record GeoExportTableRequest(string? Title, List<string>? Columns, List<List<JsonElement>>? Rows, string? SheetName = null);
 
 public interface IGeoExportService
 {
@@ -14,6 +19,8 @@ public interface IGeoExportService
     byte[] ExportEstimateQuotePdf(FreightEstimateResult est);
     Task<byte[]> ExportDealersExcelAsync(string? provinceCode = null, string? tier = null);
     Task<byte[]> ExportDealersPdfAsync(string? provinceCode = null, string? tier = null);
+    byte[] ExportTableExcel(GeoExportTableRequest req);
+    byte[] ExportTablePdf(GeoExportTableRequest req);
 }
 
 public sealed class GeoExportService(AppDbContext db) : IGeoExportService
@@ -558,4 +565,45 @@ public sealed class GeoExportService(AppDbContext db) : IGeoExportService
         ws.Row(1).Height = 24;
         ws.SheetView.FreezeRows(1);
     }
+
+    public byte[] ExportTableExcel(GeoExportTableRequest req)
+    {
+        var title = string.IsNullOrWhiteSpace(req.Title) ? "Báo cáo Dữ liệu MiniGeo" : req.Title.Trim();
+        var cols = (req.Columns ?? []).Select(c => new VinaExcelColumn(c, VinaExcelFormat.Text)).ToList();
+        if (cols.Count == 0) cols.Add(new VinaExcelColumn("Dữ liệu", VinaExcelFormat.Text));
+        var rows = (req.Rows ?? []).Select(r => (IReadOnlyList<object?>)r.Select(ExtractJsonCell).ToList()).ToList();
+        return VinaExcelWriter.GenerateSingleSheet(
+            string.IsNullOrWhiteSpace(req.SheetName) ? "MiniGeo" : req.SheetName.Trim(),
+            cols,
+            rows,
+            title,
+            $"MiniGeo · Xuất ngày {DateTime.UtcNow.AddHours(7):dd/MM/yyyy HH:mm}");
+    }
+
+    public byte[] ExportTablePdf(GeoExportTableRequest req)
+    {
+        var title = string.IsNullOrWhiteSpace(req.Title) ? "BÁO CÁO DỮ LIỆU MINIGEO" : req.Title.Trim();
+        var rawCols = req.Columns is { Count: > 0 } ? req.Columns : ["Dữ liệu"];
+        var cols = rawCols.Select(c => new VinaPdfColumn(c, 1.0)).ToList();
+        var rows = (req.Rows ?? []).Select(r => (IReadOnlyList<string>)r.Select(el => ExtractJsonCell(el)?.ToString() ?? string.Empty).ToList()).ToList();
+        return VinaPdfWriter.Generate(new VinaPdfDocumentRequest
+        {
+            Title = title,
+            Subtitle = $"Dữ liệu trực tiếp theo màn hình · Tổng {rows.Count} dòng",
+            SystemName = "MiniGeo · Địa giới 2025 & Logistics VN",
+            Landscape = cols.Count > 5,
+            Columns = cols,
+            Rows = rows
+        });
+    }
+
+    private static object? ExtractJsonCell(JsonElement el) => el.ValueKind switch
+    {
+        JsonValueKind.Null or JsonValueKind.Undefined => "",
+        JsonValueKind.String => el.GetString() ?? "",
+        JsonValueKind.Number => el.TryGetInt64(out var lv) ? lv : el.TryGetDouble(out var dv) ? dv : el.ToString(),
+        JsonValueKind.True => "Có",
+        JsonValueKind.False => "Không",
+        _ => el.ToString()
+    };
 }

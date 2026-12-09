@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 
 export function Icon({ name, size = 16 }) {
   const props = {
@@ -57,6 +57,7 @@ export function Pagination({ page = 1, pageSize = 15, total = 0, onPageChange, o
 }
 
 export function Modal({ open, title, subtitle, onClose, footer, children }) {
+  const downOnBackdrop = useRef(false)
   useEffect(() => {
     if (!open) return
     const h = (e) => { if (e.key === 'Escape') onClose() }
@@ -65,7 +66,14 @@ export function Modal({ open, title, subtitle, onClose, footer, children }) {
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div
+      className="modal-bg"
+      onMouseDown={e => { downOnBackdrop.current = e.target === e.currentTarget }}
+      onClick={e => {
+        if (downOnBackdrop.current && e.target === e.currentTarget) onClose()
+        downOnBackdrop.current = false
+      }}
+    >
       <div className="modal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
         <div className="modal-head">
           <div>
@@ -195,6 +203,7 @@ export function BoundaryPreview({ geojsonText, lat, lng, label }) {
 
 export function CommandPalette({ open, onClose, items = [], onNavigate }) {
   const [q, setQ] = useState('')
+  const downOnBackdrop = useRef(false)
   useEffect(() => { if (!open) setQ('') }, [open])
   const filtered = useMemo(() => {
     const k = q.trim().toLowerCase()
@@ -203,7 +212,14 @@ export function CommandPalette({ open, onClose, items = [], onNavigate }) {
   }, [items, q])
   if (!open) return null
   return (
-    <div className="modal-bg top" onClick={onClose}>
+    <div
+      className="modal-bg top"
+      onMouseDown={e => { downOnBackdrop.current = e.target === e.currentTarget }}
+      onClick={e => {
+        if (downOnBackdrop.current && e.target === e.currentTarget) onClose()
+        downOnBackdrop.current = false
+      }}
+    >
       <div className="modal cmd-modal" onClick={e => e.stopPropagation()}>
         <input autoFocus className="cmd-input" value={q} onChange={e => setQ(e.target.value)}
           placeholder="Tìm nhanh tỉnh/phường, cửa khẩu, vùng cước, báo giá vận chuyển… (Esc)" />
@@ -225,6 +241,7 @@ export function CommandPalette({ open, onClose, items = [], onNavigate }) {
 }
 
 export function DetailDrawer({ open, onClose, badge, title, subtitle, footer, children }) {
+  const downOnBackdrop = useRef(false)
   useEffect(() => {
     if (!open) return
     const h = (e) => { if (e.key === 'Escape') onClose() }
@@ -233,7 +250,14 @@ export function DetailDrawer({ open, onClose, badge, title, subtitle, footer, ch
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="detail-drawer-backdrop" onClick={onClose}>
+    <div
+      className="detail-drawer-backdrop"
+      onMouseDown={e => { downOnBackdrop.current = e.target === e.currentTarget }}
+      onClick={e => {
+        if (downOnBackdrop.current && e.target === e.currentTarget) onClose()
+        downOnBackdrop.current = false
+      }}
+    >
       <div className="detail-drawer" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
         <div className="detail-drawer-head">
           <div style={{ minWidth: 0, flex: 1 }}>
