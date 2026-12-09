@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Routes, Route, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { api, downloadExport } from './api'
+import { api } from './api'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Dashboard, Hierarchy, Provinces, WardsDirectory } from './pages/DirectoryPages'
 import { Convert, Distance, Search } from './pages/ResolverPages'
@@ -58,6 +58,15 @@ const SIDEBAR_TIERS = [
   ...MODULES[0].items
 ]
 
+// Only tabular / report screens may render the page-level export bar.
+const EXPORT_ROUTES = ['/provinces', '/wards', '/hierarchy', '/border-gates', '/freight-zones', '/lead-times', '/dealer-locator']
+
+function readSsoError() {
+  try {
+    return new URLSearchParams(window.location.search).get('sso_error') || ''
+  } catch { return '' }
+}
+
 function matchItem(it, pathname, search = '') {
   const [itPath, itQuery] = it.to.split('?')
   if (itQuery) {
@@ -68,7 +77,9 @@ function matchItem(it, pathname, search = '') {
 
 function ShellLayout() {
   const [navFilter, setNavFilter] = useState('')
-  const [collapsed, setCollapsed] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [ssoError, setSsoError] = useState(() => readSsoError())
+  const [openGroups, setOpenGroups] = useState(() => new Set([SIDEBAR_TIERS[0].group]))
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [seedInfo, setSeedInfo] = useState(null)
@@ -115,6 +126,23 @@ function ShellLayout() {
     window.location.assign(`${base}?returnTo=${encodeURIComponent(returnTo)}`)
   }, [session?.ssoLoginUrl])
 
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href)
+      if (url.searchParams.has('sso_error')) {
+        url.searchParams.delete('sso_error')
+        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+      }
+    } catch { /* ignore */ }
+  }, [])
+
+  useEffect(() => {
+    if (session.checked && !session.authenticated && !ssoError) {
+      const returnTo = `${window.location.pathname}${window.location.search}`
+      window.location.assign(`${session?.ssoLoginUrl || '/api/auth/sso/login'}?returnTo=${encodeURIComponent(returnTo)}`)
+    }
+  }, [session.checked, session.authenticated, session?.ssoLoginUrl, ssoError])
+
   const handleLogout = async () => {
     let ssoLogoutUrl = null
     try {
@@ -147,6 +175,32 @@ function ShellLayout() {
     const q = navFilter.trim().toLowerCase()
     return q ? SIDEBAR_TIERS.filter(it => `${it.label} ${it.tag} ${it.group}`.toLowerCase().includes(q)) : SIDEBAR_TIERS
   }, [navFilter])
+  const groupedSubs = useMemo(() => {
+    const map = new Map()
+    visibleSubs.forEach(it => {
+      if (!map.has(it.group)) map.set(it.group, [])
+      map.get(it.group).push(it)
+    })
+    return Array.from(map, ([group, items]) => ({ group, items }))
+  }, [visibleSubs])
+  const activeGroup = activeItem?.group
+
+  useEffect(() => {
+    if (activeGroup) setOpenGroups(p => (p.has(activeGroup) ? p : new Set(p).add(activeGroup)))
+  }, [activeGroup, loc.pathname, loc.search])
+
+  useEffect(() => {
+    if (navFilter.trim()) {
+      setOpenGroups(p => {
+        const n = new Set(p)
+        groupedSubs.forEach(g => n.add(g.group))
+        return n
+      })
+    }
+  }, [navFilter, groupedSubs])
+
+  const canExport = EXPORT_ROUTES.includes(loc.pathname) &&
+    (typeof exportConfig?.onExportExcel === 'function' || typeof exportConfig?.onExportPdf === 'function')
 
   useEffect(() => {
     const h = (e) => {
@@ -170,10 +224,6 @@ function ShellLayout() {
       const handler = kind === 'xlsx' ? exportConfig?.onExportExcel : exportConfig?.onExportPdf
       if (typeof handler === 'function') {
         await handler()
-      } else if (kind === 'xlsx') {
-        await downloadExport(api.exportExcelUrl(), 'MiniGeo-DiaGioi.xlsx')
-      } else {
-        await downloadExport(api.exportPdfUrl(), 'MiniGeo-DiaGioi.pdf')
       }
     } catch (e) {
       alert(e?.message || 'Xuất tệp thất bại.')
@@ -182,12 +232,38 @@ function ShellLayout() {
     }
   }
 
+  if (!session.checked || (!session.authenticated && !ssoError)) {
+    return (
+      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', color: '#e2e8f0', padding: 24, textAlign: 'center' }}>
+        <div>Đang đồng bộ phiên đăng nhập tập trung MiniSSO...</div>
+      </div>
+    )
+  }
+
+  if (!session.authenticated) {
+    return (
+      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', padding: 24 }}>
+        <div className="card" style={{ maxWidth: 420, width: '100%', textAlign: 'center', margin: 0 }}>
+          <h1>MiniGeo</h1>
+          <p className="muted">Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.</p>
+          <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
+            <button type="button" className="btn" onClick={startSsoLogin}>Đăng nhập tập trung qua MiniSSO</button>
+            <a href="https://minisso.onrender.com/register" className="btn ghost">Đăng ký tài khoản mới</a>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="geo-shell">
+    <div className={`geo-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <header className="geo-topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <button type="button" className="geo-mobile-toggle" onClick={() => setMobileNavOpen(o => !o)} aria-label="Mở menu">
             <Icon name="list" size={18} />
+          </button>
+          <button type="button" className="geo-top-btn geo-desktop-toggle" onClick={() => setSidebarCollapsed(v => !v)} aria-label="Thu gọn / mở rộng menu" aria-pressed={sidebarCollapsed}>
+            {sidebarCollapsed ? '☰' : '⇄'}
           </button>
           <NavLink to="/" className="geo-brand">
             <div className="geo-brand-mark">MG</div>
@@ -203,48 +279,15 @@ function ShellLayout() {
           <strong>{activeItem?.label}</strong>
         </div>
         <div className="geo-top-right">
-          <button
-            type="button"
-            className="geo-top-btn"
-            style={{ background: 'rgba(255,255,255,0.94)', color: 'var(--brand)', borderColor: '#fff', fontWeight: 700 }}
-            disabled={!!exportBusy}
-            onClick={() => handleExport('xlsx')}
-            title={`Xuất Excel (.xlsx) · ${exportConfig?.title || activeItem?.label}`}
-          >
-            <span>{exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
-          </button>
-          <button
-            type="button"
-            className="geo-top-btn"
-            style={{ background: 'rgba(255,255,255,0.94)', color: 'var(--brand)', borderColor: '#fff', fontWeight: 700 }}
-            disabled={!!exportBusy}
-            onClick={() => handleExport('pdf')}
-            title={`In / Tải PDF · ${exportConfig?.title || activeItem?.label}`}
-          >
-            <span>{exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}</span>
-          </button>
           <button type="button" className="geo-top-btn" onClick={() => setCmdOpen(true)}>
             <Icon name="search" size={14} /><span>Tìm nhanh</span><span className="geo-kbd">Ctrl+K</span>
           </button>
-          {session.authenticated ? (
-            <>
-              <span className="geo-top-btn" style={{ cursor: 'default' }}>
-                {session.tenant ? `[${session.tenant}] ` : ''}{session.name || session.email || 'Tài khoản'}
-              </span>
-              <button type="button" className="geo-top-btn" onClick={handleLogout}>
-                <span>Đăng xuất</span>
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" className="geo-top-btn" onClick={startSsoLogin}>
-                <span>Đăng nhập MiniSSO</span>
-              </button>
-              <a href={session.ssoRegisterUrl || 'https://minisso.onrender.com/register'} className="geo-top-btn">
-                <span>Đăng ký</span>
-              </a>
-            </>
-          )}
+          <span className="geo-top-btn" style={{ cursor: 'default' }}>
+            {session.tenant ? `[${session.tenant}] ` : ''}{session.name || session.email || 'Tài khoản'}
+          </span>
+          <button type="button" className="geo-top-btn" onClick={handleLogout}>
+            <span>Đăng xuất</span>
+          </button>
           <a href={session.ssoPortalUrl || 'https://minisso.onrender.com/portal'} target="_blank" rel="noreferrer" className="geo-top-btn">
             <span>Portal</span><Icon name="external" size={13} />
           </a>
@@ -253,12 +296,12 @@ function ShellLayout() {
 
       <div className="geo-body">
         {mobileNavOpen && <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} />}
-        <aside className={`geo-sidebar ${collapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
+        <aside className={`geo-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
           <div className="geo-sidebar-head">
             <span className="geo-sidebar-title">Luồng 4 Tầng Nghiệp vụ</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <button type="button" className="geo-collapse-btn" onClick={() => setCollapsed(v => !v)} aria-label="Thu gọn menu">
-                <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size={15} />
+              <button type="button" className="geo-collapse-btn" onClick={() => setSidebarCollapsed(v => !v)} aria-label="Thu gọn menu">
+                <Icon name={sidebarCollapsed ? 'chevron-right' : 'chevron-left'} size={15} />
               </button>
               {mobileNavOpen && (
                 <button type="button" className="geo-collapse-btn" onClick={() => setMobileNavOpen(false)} aria-label="Đóng menu">
@@ -271,17 +314,33 @@ function ShellLayout() {
             <input value={navFilter} onChange={e => setNavFilter(e.target.value)} placeholder="Lọc chức năng / Master…" />
           </div>
           <nav className="geo-subnav">
-            {visibleSubs.map((it, idx) => {
-              const showGroup = idx === 0 || visibleSubs[idx - 1].group !== it.group
-              const isItemActive = matchItem(it, loc.pathname, loc.search)
+            {groupedSubs.map(g => {
+              const isOpen = navFilter.trim() ? true : openGroups.has(g.group)
               return (
-                <React.Fragment key={it.to}>
-                  {showGroup && <div className="geo-nav-group">{it.group}</div>}
-                  <NavLink to={it.to} end={it.end} onClick={() => setMobileNavOpen(false)} className={`geo-sublink ${isItemActive ? 'active' : ''}`}>
-                    <Icon name={it.icon} size={15} /><span>{it.label}</span>
-                    {it.tag && <span className="geo-sub-badge">{it.tag}</span>}
-                  </NavLink>
-                </React.Fragment>
+                <div key={g.group} className="geo-nav-section">
+                  <button
+                    type="button"
+                    className="geo-nav-group-btn"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenGroups(p => {
+                      const n = new Set(p)
+                      if (n.has(g.group)) n.delete(g.group); else n.add(g.group)
+                      return n
+                    })}
+                  >
+                    <span>{g.group}</span>
+                    <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+                  </button>
+                  {isOpen && g.items.map(it => {
+                    const isItemActive = matchItem(it, loc.pathname, loc.search)
+                    return (
+                      <NavLink key={it.to} to={it.to} end={it.end} onClick={() => setMobileNavOpen(false)} className={`geo-sublink ${isItemActive ? 'active' : ''}`}>
+                        <Icon name={it.icon} size={15} /><span>{it.label}</span>
+                        {it.tag && <span className="geo-sub-badge">{it.tag}</span>}
+                      </NavLink>
+                    )
+                  })}
+                </div>
               )
             })}
           </nav>
@@ -294,6 +353,16 @@ function ShellLayout() {
           <div className="geo-subbar">
             <div className="breadcrumb"><span>MiniGeo</span><span>›</span><span>{activeMod.label}</span><span>›</span><strong>{activeItem?.label}</strong></div>
             <div className="subbar-right">
+              {canExport && typeof exportConfig?.onExportExcel === 'function' && (
+                <button type="button" className="btn xs ghost" disabled={!!exportBusy} onClick={() => handleExport('xlsx')} title={`Xuất Excel (.xlsx) · ${exportConfig?.title || activeItem?.label}`}>
+                  {exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}
+                </button>
+              )}
+              {canExport && typeof exportConfig?.onExportPdf === 'function' && (
+                <button type="button" className="btn xs ghost" disabled={!!exportBusy} onClick={() => handleExport('pdf')} title={`In / Tải PDF · ${exportConfig?.title || activeItem?.label}`}>
+                  {exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}
+                </button>
+              )}
               <div className="topbar-pill"><span className="muted">Chuẩn:</span><b>2 cấp (Tỉnh → Phường/Xã)</b></div>
               {seedInfo && seedInfo.seedState !== 'ok' && seedInfo.seedState !== 'unknown' && (
                 <div className="topbar-pill"><span className="muted">Seed:</span><b>{seedInfo.seedState}</b></div>
