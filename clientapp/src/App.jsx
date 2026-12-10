@@ -18,36 +18,36 @@ import {
 
 const MODULES = [
   {
-    id: 'overview', label: 'Tổng quan & BI', icon: 'dashboard',
+    id: 'overview', label: 'Tổng quan & Báo cáo', icon: 'dashboard',
     items: [
-      { to: '/', label: 'Tổng quan Địa giới & Luồng 7 bước', tag: 'KPI', icon: 'dashboard', end: true, group: 'Tầng 4 · Heatmap SLA & BI (B7)' },
-      { to: '/lead-times?tab=heatmap', label: 'B7 · Heatmap 34×34 & Lưu bãi', tag: '34×34', icon: 'truck', group: 'Tầng 4 · Heatmap SLA & BI (B7)' }
+      { to: '/', label: 'Tổng quan & Quy trình 7 bước', tag: 'Chỉ số', icon: 'dashboard', end: true, group: 'Nhóm 4 · Báo cáo thời gian giao hàng' },
+      { to: '/lead-times?tab=heatmap', label: 'B7 · Bản đồ nhiệt thời gian giao & Lưu bãi', tag: '34×34', icon: 'truck', group: 'Nhóm 4 · Báo cáo thời gian giao hàng' }
     ]
   },
   {
     id: 'catalog', label: 'Địa giới & Chuẩn hóa', icon: 'layers',
     items: [
-      { to: '/provinces', label: 'B1 · 34 Tỉnh & TP Trung ương', tag: '34 ĐV', icon: 'globe', group: 'Tầng 1 · Địa giới & Chuẩn hóa (B1–B2)' },
-      { to: '/wards', label: 'Phường / Xã / Đặc khu', tag: 'Directory', icon: 'list', group: 'Tầng 1 · Địa giới & Chuẩn hóa (B1–B2)' },
-      { to: '/hierarchy', label: 'Phân cấp 2 cấp & Huyện cũ', tag: 'Tree', icon: 'layers', group: 'Tầng 1 · Địa giới & Chuẩn hóa (B1–B2)' },
-      { to: '/search', label: 'Tìm kiếm & Autocomplete', tag: 'Lookup', icon: 'search', group: 'Tầng 1 · Địa giới & Chuẩn hóa (B1–B2)' },
-      { to: '/convert', label: 'B2 · Chuyển đổi 63↔34 & Ngoại lệ', tag: '2025', icon: 'switch', group: 'Tầng 1 · Địa giới & Chuẩn hóa (B1–B2)' }
+      { to: '/provinces', label: 'B1 · 34 Tỉnh & TP Trung ương', tag: '34 ĐV', icon: 'globe', group: 'Nhóm 1 · Địa giới & Chuẩn hóa địa chỉ' },
+      { to: '/wards', label: 'Phường / Xã / Đặc khu', tag: 'Danh bạ', icon: 'list', group: 'Nhóm 1 · Địa giới & Chuẩn hóa địa chỉ' },
+      { to: '/hierarchy', label: 'Phân cấp 2 cấp & Huyện cũ', tag: 'Cây', icon: 'layers', group: 'Nhóm 1 · Địa giới & Chuẩn hóa địa chỉ' },
+      { to: '/search', label: 'Tìm kiếm địa chỉ (gợi ý tự động)', tag: 'Tra cứu', icon: 'search', group: 'Nhóm 1 · Địa giới & Chuẩn hóa địa chỉ' },
+      { to: '/convert', label: 'B2 · Chuyển đổi 63↔34 & Ngoại lệ', tag: '2025', icon: 'switch', group: 'Nhóm 1 · Địa giới & Chuẩn hóa địa chỉ' }
     ]
   },
   {
     id: 'network', label: 'Cửa khẩu & Đại lý', icon: 'gate',
     items: [
-      { to: '/border-gates', label: 'B3 · Cửa khẩu, Cảng ICD & Hub', tag: 'Live', icon: 'gate', group: 'Tầng 2 · Hạ tầng & Mạng lưới (B3–B4)' },
-      { to: '/dealer-locator', label: 'B4 · Mạng lưới 24 Đại lý & Map', tag: '3S/1S', icon: 'compass', group: 'Tầng 2 · Hạ tầng & Mạng lưới (B3–B4)' },
-      { to: '/distance', label: 'Khoảng cách Haversine & GeoJSON', tag: 'Geo', icon: 'compass', group: 'Tầng 2 · Hạ tầng & Mạng lưới (B3–B4)' }
+      { to: '/border-gates', label: 'B3 · Cửa khẩu, Cảng ICD & Hub', tag: 'Trực tiếp', icon: 'gate', group: 'Nhóm 2 · Cửa khẩu & Mạng lưới đại lý' },
+      { to: '/dealer-locator', label: 'B4 · Mạng lưới 24 Đại lý & Map', tag: '3S/1S', icon: 'compass', group: 'Nhóm 2 · Cửa khẩu & Mạng lưới đại lý' },
+      { to: '/distance', label: 'Đo khoảng cách & Xuất bản đồ', tag: 'Bản đồ', icon: 'compass', group: 'Nhóm 2 · Cửa khẩu & Mạng lưới đại lý' }
     ]
   },
   {
     id: 'control', label: 'Tắc biên & Biểu cước', icon: 'tag',
     items: [
-      { to: '/border-gates?tab=reroute', label: 'B5 · Tắc biên & Auto-Reroute', tag: 'Alert', icon: 'gate', group: 'Tầng 3 · Điều phối & Biểu cước (B5–B6)' },
-      { to: '/freight-zones', label: 'B6 · Biểu cước Vùng sâu & ODA', tag: 'Z1–Z6', icon: 'tag', group: 'Tầng 3 · Điều phối & Biểu cước (B5–B6)' },
-      { to: '/estimator', label: 'Dự toán Cước & Lead-Time', tag: 'Quote', icon: 'calculator', group: 'Tầng 3 · Điều phối & Biểu cước (B5–B6)' }
+      { to: '/border-gates?tab=reroute', label: 'B5 · Tắc biên & Tự động đổi tuyến', tag: 'Cảnh báo', icon: 'gate', group: 'Nhóm 3 · Điều phối & Bảng giá cước' },
+      { to: '/freight-zones', label: 'B6 · Bảng cước vùng xa & vùng khó', tag: '6 vùng', icon: 'tag', group: 'Nhóm 3 · Điều phối & Bảng giá cước' },
+      { to: '/estimator', label: 'Báo giá cước & Thời gian giao', tag: 'Báo giá', icon: 'calculator', group: 'Nhóm 3 · Điều phối & Bảng giá cước' }
     ]
   }
 ]
@@ -80,7 +80,7 @@ function ShellLayout() {
   const [navFilter, setNavFilter] = useState('')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [ssoError, setSsoError] = useState(() => readSsoError())
-  const [openGroups, setOpenGroups] = useState(() => new Set([SIDEBAR_TIERS[0].group]))
+  const [openGroups, setOpenGroups] = useState(() => new Set())
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [seedInfo, setSeedInfo] = useState(null)
@@ -184,11 +184,6 @@ function ShellLayout() {
     })
     return Array.from(map, ([group, items]) => ({ group, items }))
   }, [visibleSubs])
-  const activeGroup = activeItem?.group
-
-  useEffect(() => {
-    if (activeGroup) setOpenGroups(p => (p.has(activeGroup) ? p : new Set(p).add(activeGroup)))
-  }, [activeGroup, loc.pathname, loc.search])
 
   useEffect(() => {
     if (navFilter.trim()) {
@@ -301,7 +296,7 @@ function ShellLayout() {
         {mobileNavOpen && <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} />}
         <aside className={`geo-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
           <div className="geo-sidebar-head">
-            <span className="geo-sidebar-title">Luồng 4 Tầng Nghiệp vụ</span>
+            <span className="geo-sidebar-title">Nhóm chức năng</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <button type="button" className="geo-collapse-btn" onClick={() => setSidebarCollapsed(v => !v)} aria-label="Thu gọn menu">
                 <Icon name={sidebarCollapsed ? 'chevron-right' : 'chevron-left'} size={15} />
@@ -314,7 +309,7 @@ function ShellLayout() {
             </div>
           </div>
           <div className="geo-sidebar-search">
-            <input value={navFilter} onChange={e => setNavFilter(e.target.value)} placeholder="Lọc chức năng / Master…" />
+            <input value={navFilter} onChange={e => setNavFilter(e.target.value)} placeholder="Tìm chức năng…" />
           </div>
           <nav className="geo-subnav">
             {groupedSubs.map(g => {
