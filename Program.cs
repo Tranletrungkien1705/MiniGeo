@@ -33,7 +33,13 @@ builder.Services.AddScoped<IDealerLocatorService, DealerLocatorService>();
 builder.Services.AddScoped<IGeoExportService, GeoExportService>();
 builder.Services.AddHttpClient();
 
-var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
+var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY")?.Trim().TrimEnd('/');
+if (string.IsNullOrWhiteSpace(ssoAuthority))
+{
+    if (builder.Environment.IsProduction())
+        throw new InvalidOperationException("SSO_AUTHORITY chưa được cấu hình (bắt buộc ở môi trường Production).");
+    ssoAuthority = "https://minisso.onrender.com"; // chỉ dùng cho Development
+}
 var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -103,6 +109,11 @@ builder.Services.AddAuthorization(o =>
     o.FallbackPolicy = gatePolicy;
 });
 
+// Whitelist host cụ thể (CORS_ALLOWED_HOSTS, phân tách bằng dấu phẩy) — không cho phép wildcard *.onrender.com.
+var AllowedCorsHosts = new HashSet<string>(
+    (Environment.GetEnvironmentVariable("CORS_ALLOWED_HOSTS") ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+    StringComparer.OrdinalIgnoreCase);
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .SetIsOriginAllowed(origin =>
     {
@@ -110,8 +121,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
         var h = u.Host;
         return h.Equals("localhost", StringComparison.OrdinalIgnoreCase)
             || h.Equals("127.0.0.1")
-            || h.Equals("onrender.com", StringComparison.OrdinalIgnoreCase)
-            || h.EndsWith(".onrender.com", StringComparison.OrdinalIgnoreCase);
+            || (u.Scheme == "https" && AllowedCorsHosts.Contains(h));
     })
     .AllowAnyHeader()
     .AllowAnyMethod()
@@ -175,7 +185,7 @@ else
 }
 
 app.UseFleetObs();
-FleetObs.ReportLicense(Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com", "minigeo");
+FleetObs.ReportLicense(ssoAuthority, "minigeo");
 
 app.UseDefaultFiles();
 app.UseStaticFiles();

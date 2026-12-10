@@ -11,7 +11,11 @@ import {
   VinaAppRail,
   VinaCopilotDrawer,
   VinaConsentCheckbox,
+  VinaI18nProvider,
+  VinaLanguageSwitcher,
   VinaPageExportProvider,
+  getSsoAuthority,
+  setSsoAuthority,
   submitVinaConsent,
   useVinaPageExportContext
 } from './vinacore-ui'
@@ -99,8 +103,9 @@ function ShellLayout() {
     tenant: null,
     roles: [],
     ssoLoginUrl: '/api/auth/sso/login',
-    ssoRegisterUrl: 'https://minisso.onrender.com/register',
-    ssoPortalUrl: 'https://minisso.onrender.com/portal'
+    ssoAuthority: getSsoAuthority(),
+    ssoRegisterUrl: '',
+    ssoPortalUrl: ''
   })
   const consentDownOnBackdrop = useRef(false)
   const { exportConfig } = useVinaPageExportContext()
@@ -112,6 +117,7 @@ function ShellLayout() {
       const r = await fetch('/api/auth/session', { credentials: 'same-origin' })
       if (r.ok) {
         const data = await r.json()
+        if (data?.ssoAuthority) setSsoAuthority(data.ssoAuthority)
         setSession(prev => ({ ...prev, ...data, checked: true }))
         return
       }
@@ -244,7 +250,7 @@ function ShellLayout() {
           <p className="muted">Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.</p>
           <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
             <button type="button" className="btn" onClick={startSsoLogin}>Đăng nhập tập trung qua MiniSSO</button>
-            <a href="https://minisso.onrender.com/register" className="btn ghost">Đăng ký tài khoản mới</a>
+            <a href={session.ssoRegisterUrl || `${(session.ssoAuthority || getSsoAuthority() || '').replace(/\/+$/, '')}/register`} className="btn ghost">Đăng ký tài khoản mới</a>
           </div>
         </div>
       </div>
@@ -280,13 +286,14 @@ function ShellLayout() {
           <button type="button" className="geo-top-btn" onClick={() => setCmdOpen(true)}>
             <Icon name="search" size={14} /><span>Tìm nhanh</span><span className="geo-kbd">Ctrl+K</span>
           </button>
+          <VinaLanguageSwitcher />
           <span className="geo-top-btn" style={{ cursor: 'default' }}>
             {session.tenant ? `[${session.tenant}] ` : ''}{session.name || session.email || 'Tài khoản'}
           </span>
           <button type="button" className="geo-top-btn" onClick={handleLogout}>
             <span>Đăng xuất</span>
           </button>
-          <a href={session.ssoPortalUrl || 'https://minisso.onrender.com/portal'} target="_blank" rel="noreferrer" className="geo-top-btn">
+          <a href={session.ssoPortalUrl || `${(session.ssoAuthority || getSsoAuthority() || '').replace(/\/+$/, '')}/portal`} target="_blank" rel="noreferrer" className="geo-top-btn">
             <span>Portal</span><Icon name="external" size={13} />
           </a>
         </div>
@@ -468,6 +475,7 @@ function ShellLayout() {
 
 export default function App() {
   return (
+    <VinaI18nProvider>
     <VinaPageExportProvider>
       <Routes>
         <Route path="/" element={<ShellLayout />}>
@@ -486,5 +494,6 @@ export default function App() {
         </Route>
       </Routes>
     </VinaPageExportProvider>
+    </VinaI18nProvider>
   )
 }
