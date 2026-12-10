@@ -8,6 +8,7 @@ import { BorderGatesPage, EstimatorPage, FreightZonesPage, LeadTimesPage } from 
 import { DealerLocatorPage } from './pages/DealerLocatorPage'
 import './vinacore-ui/styles/vinacore-responsive.css'
 import {
+  VinaAppRail,
   VinaCopilotDrawer,
   VinaConsentCheckbox,
   VinaPageExportProvider,
@@ -256,7 +257,9 @@ function ShellLayout() {
   }
 
   return (
-    <div className={`geo-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+    <div style={{ display: 'flex', alignItems: 'stretch', width: '100%' }}>
+    <VinaAppRail activeKey="SSO" />
+    <div className={`geo-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`} style={{ flex: 1, minWidth: 0 }}>
       <header className="geo-topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <button type="button" className="geo-mobile-toggle" onClick={() => setMobileNavOpen(o => !o)} aria-label="Mở menu">
@@ -463,6 +466,7 @@ function ShellLayout() {
       />
 
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={flatItems} onNavigate={p => navigate(p)} />
+    </div>
     </div>
   )
 }
