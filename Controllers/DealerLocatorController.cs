@@ -16,9 +16,17 @@ public sealed class DealerLocatorController(IDealerLocatorService svc, ICache ca
         [FromQuery] string? service = null,
         [FromQuery] bool? activeOnly = null,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 15)
+        [FromQuery] int pageSize = 15,
+        [FromQuery] string? province = null,
+        [FromQuery] string? serviceType = null,
+        [FromQuery] double? lat = null,
+        [FromQuery] double? lng = null,
+        [FromQuery] double? radiusKm = null)
     {
-        var (items, total, p, ps, tp) = await svc.ListDealersAsync(q, provinceCode, tier, service, activeOnly, page, pageSize);
+        var effectiveProvince = !string.IsNullOrWhiteSpace(province) ? province : provinceCode;
+        var effectiveService = !string.IsNullOrWhiteSpace(serviceType) ? serviceType : service;
+        var (items, total, p, ps, tp) = await svc.ListDealersAsync(
+            q, effectiveProvince, tier, effectiveService, activeOnly, page, pageSize, lat, lng, radiusKm);
         return Ok(new { items, total, page = p, pageSize = ps, totalPages = tp });
     }
 
@@ -30,8 +38,16 @@ public sealed class DealerLocatorController(IDealerLocatorService svc, ICache ca
         [FromQuery] string? tier = null,
         [FromQuery] string? service = null,
         [FromQuery] double? maxDistanceKm = null,
-        [FromQuery] int limit = 15)
-        => Ok(await svc.FindNearestAsync(lat, lng, provinceCode, tier, service, maxDistanceKm, limit));
+        [FromQuery] int limit = 5,
+        [FromQuery] string? province = null,
+        [FromQuery] string? serviceType = null,
+        [FromQuery] double? radiusKm = null)
+    {
+        var effectiveProvince = !string.IsNullOrWhiteSpace(province) ? province : provinceCode;
+        var effectiveService = !string.IsNullOrWhiteSpace(serviceType) ? serviceType : service;
+        var effectiveRadius = radiusKm ?? maxDistanceKm;
+        return Ok(await svc.FindNearestAsync(lat, lng, effectiveProvince, tier, effectiveService, effectiveRadius, limit));
+    }
 
     [HttpPost("dealers")]
     public async Task<IActionResult> CreateDealer([FromBody] DealerUpsertDto dto)

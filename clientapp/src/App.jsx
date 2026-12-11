@@ -44,7 +44,7 @@ const MODULES = [
     id: 'network', label: 'Cửa khẩu & Đại lý', icon: 'gate',
     items: [
       { to: '/border-gates', label: 'B3 · Cửa khẩu, Cảng ICD & Hub', tag: 'Trực tiếp', icon: 'gate', group: 'Nhóm 2 · Cửa khẩu & Mạng lưới đại lý' },
-      { to: '/dealer-locator', label: 'B4 · Mạng lưới 24 Đại lý & Map', tag: '3S/1S', icon: 'compass', group: 'Nhóm 2 · Cửa khẩu & Mạng lưới đại lý' },
+      { to: '/dealer-locator', label: 'B4 · Bản đồ Định vị 25 Đại lý 3S', tag: 'Leaflet', icon: 'compass', group: 'Nhóm 2 · Cửa khẩu & Mạng lưới đại lý' },
       { to: '/distance', label: 'Đo khoảng cách & Xuất bản đồ', tag: 'Bản đồ', icon: 'compass', group: 'Nhóm 2 · Cửa khẩu & Mạng lưới đại lý' }
     ]
   },

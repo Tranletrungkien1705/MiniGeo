@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace MiniGeo.Models;
 
 // Đơn vị hành chính VN sau sáp nhập 2025 (2 cấp: Tỉnh/Thành → Phường/Xã; bỏ cấp huyện).
@@ -122,6 +124,26 @@ public class DealerLocation
     public double GeoFenceRadiusKm { get; set; } = 15.0;
     public bool FlagActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    [NotMapped]
+    public bool Is3S => string.Equals(DealerTier, "3S", StringComparison.OrdinalIgnoreCase);
+
+    [NotMapped]
+    public bool HasShowroom => Is3S
+        || string.Equals(DealerTier, "1S", StringComparison.OrdinalIgnoreCase)
+        || Services.Contains("Sales", StringComparison.OrdinalIgnoreCase)
+        || Services.Contains("Showroom", StringComparison.OrdinalIgnoreCase);
+
+    [NotMapped]
+    public bool HasBodyPaint => Services.Contains("BodyPaint", StringComparison.OrdinalIgnoreCase)
+        || Services.Contains("Paint", StringComparison.OrdinalIgnoreCase)
+        || Services.Contains("Đồng sơn", StringComparison.OrdinalIgnoreCase);
+
+    [NotMapped]
+    public double? DistanceKm { get; set; }
+
+    [NotMapped]
+    public bool? WithinGeoFence { get; set; }
 }
 
 public class DealerInquiryLog

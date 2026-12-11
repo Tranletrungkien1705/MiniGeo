@@ -46,9 +46,10 @@ public record NearestDealerResponse(
 public interface IDealerLocatorService
 {
     Task<(IReadOnlyList<DealerLocation> Items, int Total, int Page, int PageSize, int TotalPages)> ListDealersAsync(
-        string? q, string? provinceCode, string? tier, string? service, bool? activeOnly, int page, int pageSize);
+        string? q, string? provinceCode, string? tier, string? service, bool? activeOnly, int page, int pageSize,
+        double? lat = null, double? lng = null, double? radiusKm = null);
     Task<NearestDealerResponse> FindNearestAsync(
-        double? lat, double? lng, string? provinceCode, string? tier, string? service, double? maxDistanceKm, int limit = 15);
+        double? lat, double? lng, string? provinceCode, string? tier, string? service, double? maxDistanceKm, int limit = 5);
     Task<DealerLocation?> GetDealerAsync(int id);
     Task<(bool ok, string? error, DealerLocation? dealer)> CreateDealerAsync(DealerUpsertDto dto);
     Task<(bool ok, string? error, DealerLocation? dealer)> UpdateDealerAsync(int id, DealerUpsertDto dto);
@@ -74,23 +75,62 @@ public sealed class DealerLocatorService(AppDbContext db) : IDealerLocatorServic
         return Math.Round(EarthRadiusKm * c, 2);
     }
 
-    public async Task<(IReadOnlyList<DealerLocation> Items, int Total, int Page, int PageSize, int TotalPages)> ListDealersAsync(
-        string? q, string? provinceCode, string? tier, string? service, bool? activeOnly, int page, int pageSize)
+    private static bool MatchesProvince(DealerLocation d, string? province)
     {
-        var all = (await db.DealerLocations.AsNoTracking().OrderBy(d => d.Code).ToListAsync())
+        if (string.IsNullOrWhiteSpace(province)) return true;
+        var p = province.Trim();
+        return d.ProvinceCode.Equals(p, StringComparison.OrdinalIgnoreCase)
+            || d.ProvinceName.Contains(p, StringComparison.OrdinalIgnoreCase)
+            || d.DistrictOrWard.Contains(p, StringComparison.OrdinalIgnoreCase)
+            || d.Address.Contains(p, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool MatchesService(DealerLocation d, string? service)
+    {
+        if (string.IsNullOrWhiteSpace(service)) return true;
+        var s = service.Trim();
+        if (s.Equals("3S", StringComparison.OrdinalIgnoreCase)) return d.Is3S;
+        if (s.Equals("Showroom", StringComparison.OrdinalIgnoreCase)) return d.HasShowroom;
+        if (s.Equals("BodyPaint", StringComparison.OrdinalIgnoreCase)
+            || s.Equals("Body-Paint", StringComparison.OrdinalIgnoreCase)
+            || s.Equals("Đồng sơn", StringComparison.OrdinalIgnoreCase)) return d.HasBodyPaint;
+        return d.Services.Contains(s, StringComparison.OrdinalIgnoreCase)
+            || d.DealerTier.Equals(s, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public async Task<(IReadOnlyList<DealerLocation> Items, int Total, int Page, int PageSize, int TotalPages)> ListDealersAsync(
+        string? q, string? provinceCode, string? tier, string? service, bool? activeOnly, int page, int pageSize,
+        double? lat = null, double? lng = null, double? radiusKm = null)
+    {
+        var query = (await db.DealerLocations.AsNoTracking().OrderBy(d => d.Code).ToListAsync())
             .Where(d =>
                 (!activeOnly.HasValue || d.FlagActive == activeOnly.Value) &&
-                (string.IsNullOrWhiteSpace(provinceCode) || d.ProvinceCode.Equals(provinceCode.Trim(), StringComparison.OrdinalIgnoreCase)) &&
+                MatchesProvince(d, provinceCode) &&
                 (string.IsNullOrWhiteSpace(tier) || d.DealerTier.Equals(tier.Trim(), StringComparison.OrdinalIgnoreCase)) &&
-                (string.IsNullOrWhiteSpace(service) || d.Services.Contains(service.Trim(), StringComparison.OrdinalIgnoreCase)) &&
+                MatchesService(d, service) &&
                 (string.IsNullOrWhiteSpace(q) ||
                  d.Code.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase) ||
                  d.Name.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase) ||
                  d.ProvinceName.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                 d.DistrictOrWard.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase) ||
                  d.Address.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase) ||
-                 d.Hotline.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase)))
-            .ToList();
+                 d.Hotline.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase)));
 
+        if (lat.HasValue && lng.HasValue)
+        {
+            var withDist = query.Select(d =>
+            {
+                var dist = HaversineKm(lat.Value, lng.Value, d.Latitude, d.Longitude);
+                d.DistanceKm = dist;
+                d.WithinGeoFence = dist <= d.GeoFenceRadiusKm;
+                return d;
+            });
+            if (radiusKm.HasValue && radiusKm.Value > 0)
+                withDist = withDist.Where(d => d.DistanceKm <= radiusKm.Value);
+            query = withDist.OrderBy(d => d.DistanceKm).ThenBy(d => d.Is3S ? 0 : 1);
+        }
+
+        var all = query.ToList();
         var ps = NormalizePageSize(pageSize);
         var total = all.Count;
         var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)ps));
@@ -100,7 +140,7 @@ public sealed class DealerLocatorService(AppDbContext db) : IDealerLocatorServic
     }
 
     public async Task<NearestDealerResponse> FindNearestAsync(
-        double? lat, double? lng, string? provinceCode, string? tier, string? service, double? maxDistanceKm, int limit = 15)
+        double? lat, double? lng, string? provinceCode, string? tier, string? service, double? maxDistanceKm, int limit = 5)
     {
         double originLat = lat ?? 21.0285;
         double originLng = lng ?? 105.8542;
@@ -108,7 +148,9 @@ public sealed class DealerLocatorService(AppDbContext db) : IDealerLocatorServic
 
         if (!string.IsNullOrWhiteSpace(provinceCode))
         {
-            var prov = await db.Provinces.AsNoTracking().FirstOrDefaultAsync(p => p.Code == provinceCode.Trim());
+            var pvKey = provinceCode.Trim();
+            var prov = await db.Provinces.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Code == pvKey || p.Name.ToLower().Contains(pvKey.ToLower()));
             if (prov != null && prov.Latitude.HasValue && prov.Longitude.HasValue && !lat.HasValue && !lng.HasValue)
             {
                 originLat = prov.Latitude.Value;
@@ -125,10 +167,12 @@ public sealed class DealerLocatorService(AppDbContext db) : IDealerLocatorServic
         var filtered = dealers
             .Where(d =>
                 (string.IsNullOrWhiteSpace(tier) || d.DealerTier.Equals(tier.Trim(), StringComparison.OrdinalIgnoreCase)) &&
-                (string.IsNullOrWhiteSpace(service) || d.Services.Contains(service.Trim(), StringComparison.OrdinalIgnoreCase)))
+                MatchesService(d, service))
             .Select(d =>
             {
                 var dist = HaversineKm(originLat, originLng, d.Latitude, d.Longitude);
+                d.DistanceKm = dist;
+                d.WithinGeoFence = dist <= d.GeoFenceRadiusKm;
                 return new NearestDealerResult(d, dist, dist <= d.GeoFenceRadiusKm);
             })
             .Where(x => !maxDistanceKm.HasValue || maxDistanceKm.Value <= 0 || x.DistanceKm <= maxDistanceKm.Value)

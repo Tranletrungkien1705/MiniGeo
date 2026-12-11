@@ -44,11 +44,20 @@ public class DealerLocatorAndPdfTests
         using (conn)
         await using (db)
         {
-            Assert.True(await db.DealerLocations.CountAsync() >= 24);
+            Assert.True(await db.DealerLocations.CountAsync() >= 25);
             Assert.True(await db.DealerInquiryLogs.CountAsync() >= 3);
 
-            var hnNearest = await dlSvc.FindNearestAsync(21.0285, 105.8542, null, null, null, null, 10);
-            Assert.True(hnNearest.Items.Count >= 4);
+            var all = await db.DealerLocations.AsNoTracking().ToListAsync();
+            foreach (var requiredArea in new[] { "Hà Nội", "TP. Hồ Chí Minh", "Đà Nẵng", "Hải Phòng", "Cần Thơ", "Nghệ An", "Bình Dương", "Đồng Nai", "Khánh Hòa", "Quảng Ninh" })
+            {
+                Assert.Contains(all, d =>
+                    d.ProvinceName.Contains(requiredArea, StringComparison.OrdinalIgnoreCase) ||
+                    d.DistrictOrWard.Contains(requiredArea, StringComparison.OrdinalIgnoreCase) ||
+                    d.Address.Contains(requiredArea, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var hnNearest = await dlSvc.FindNearestAsync(21.0285, 105.8542, null, null, null, null, 5);
+            Assert.Equal(5, hnNearest.Items.Count);
             Assert.Equal("01", hnNearest.Items[0].Dealer.ProvinceCode);
             Assert.True(hnNearest.Items[0].DistanceKm < 15.0);
             Assert.True(hnNearest.Items[0].WithinGeoFence);
@@ -56,9 +65,37 @@ public class DealerLocatorAndPdfTests
             for (int i = 1; i < hnNearest.Items.Count; i++)
                 Assert.True(hnNearest.Items[i].DistanceKm >= hnNearest.Items[i - 1].DistanceKm);
 
-            var hcmNearest = await dlSvc.FindNearestAsync(10.7769, 106.7009, null, null, null, 50, 10);
+            var hcmNearest = await dlSvc.FindNearestAsync(10.7769, 106.7009, null, null, null, 50, 5);
             Assert.Equal("79", hcmNearest.Items[0].Dealer.ProvinceCode);
             Assert.All(hcmNearest.Items, x => Assert.True(x.DistanceKm <= 50));
+        }
+    }
+
+    [Fact]
+    public async Task DealerLocator_QueryAliases_RadiusAndFlags_Work()
+    {
+        var (db, _, dlCtrl, _, _, conn) = await NewContextAsync();
+        using (conn)
+        await using (db)
+        {
+            // Filter by province name "Bình Dương", serviceType "BodyPaint", and radiusKm from Thủ Dầu Một
+            var bdRes = Assert.IsType<OkObjectResult>(await dlCtrl.ListDealers(
+                province: "Bình Dương", serviceType: "BodyPaint", lat: 10.9804, lng: 106.6519, radiusKm: 30, page: 1, pageSize: 15));
+            using var bdDoc = JsonDocument.Parse(JsonSerializer.Serialize(bdRes.Value));
+            Assert.True(bdDoc.RootElement.GetProperty("total").GetInt32() >= 1);
+            var first = bdDoc.RootElement.GetProperty("items")[0];
+            Assert.Equal("DL-BD-01", first.GetProperty("Code").GetString());
+            Assert.True(first.GetProperty("Is3S").GetBoolean());
+            Assert.True(first.GetProperty("HasShowroom").GetBoolean());
+            Assert.True(first.GetProperty("HasBodyPaint").GetBoolean());
+            Assert.True(first.GetProperty("DistanceKm").GetDouble() <= 5.0);
+
+            // Nearest endpoint defaults to limit=5 and sorts ascending by distance
+            var nearestRes = Assert.IsType<OkObjectResult>(await dlCtrl.Nearest(lat: 16.0544, lng: 108.2022, limit: 5));
+            using var nearDoc = JsonDocument.Parse(JsonSerializer.Serialize(nearestRes.Value));
+            var nearItems = nearDoc.RootElement.GetProperty("Items");
+            Assert.Equal(5, nearItems.GetArrayLength());
+            Assert.Equal("48", nearItems[0].GetProperty("Dealer").GetProperty("ProvinceCode").GetString());
         }
     }
 

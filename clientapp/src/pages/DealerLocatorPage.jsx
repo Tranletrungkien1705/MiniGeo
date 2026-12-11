@@ -1,41 +1,47 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { api, downloadExport, exportCurrentTable } from '../api'
 import { Icon, Modal, Pagination } from '../components/EnterprisePrimitives'
 import { useVinaPageExport } from '../vinacore-ui'
 
-const LAT_MIN = 8.2
-const LAT_MAX = 23.6
-const LNG_MIN = 102.0
-const LNG_MAX = 109.8
-const MAP_W = 460
-const MAP_H = 620
-
-function projectLatLng(lat, lng) {
-  const x = 36 + ((Number(lng) - LNG_MIN) / (LNG_MAX - LNG_MIN)) * (MAP_W - 72)
-  const y = 32 + ((LAT_MAX - Number(lat)) / (LAT_MAX - LAT_MIN)) * (MAP_H - 64)
-  return { x: Math.max(16, Math.min(MAP_W - 16, x)), y: Math.max(16, Math.min(MAP_H - 16, y)) }
+const TILE_LAYERS = {
+  esri: {
+    label: 'Esri Street (Keyless)',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ'
+  },
+  osm: {
+    label: 'OpenStreetMap',
+    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; OpenStreetMap contributors'
+  }
 }
 
 const PRESET_ORIGINS = [
   { label: 'Hà Nội (Hoàn Kiếm)', lat: 21.0285, lng: 105.8542, code: '01' },
   { label: 'TP.HCM (Quận 1)', lat: 10.7769, lng: 106.7009, code: '79' },
+  { label: 'Bình Dương (Thủ Dầu Một)', lat: 10.9804, lng: 106.6519, code: '79' },
   { label: 'Đà Nẵng (Hải Châu)', lat: 16.0544, lng: 108.2022, code: '48' },
   { label: 'Hải Phòng (Hồng Bàng)', lat: 20.8449, lng: 106.6881, code: '31' },
   { label: 'Cần Thơ (Ninh Kiều)', lat: 10.0452, lng: 105.7469, code: '92' },
-  { label: 'Buôn Ma Thuột', lat: 12.6662, lng: 108.0378, code: '66' },
-  { label: 'Nha Trang', lat: 12.2388, lng: 109.1967, code: '56' }
+  { label: 'Nghệ An (TP. Vinh)', lat: 18.6796, lng: 105.6813, code: '40' },
+  { label: 'Khánh Hòa (Nha Trang)', lat: 12.2388, lng: 109.1967, code: '56' }
 ]
 
-// Đường nét khái quát lãnh thổ Việt Nam trên khung tọa độ 102.0..109.8 E, 8.2..23.6 N
-const VN_SILHOUETTE_PTS = [
-  [22.6, 103.5], [23.4, 105.3], [22.9, 106.7], [21.5, 108.0],
-  [20.8, 106.8], [19.8, 105.9], [18.7, 105.8], [17.0, 107.1],
-  [16.0, 108.3], [15.1, 108.9], [13.8, 109.2], [12.2, 109.2],
-  [10.9, 108.1], [10.3, 107.1], [9.2, 105.8], [8.6, 104.9],
-  [9.9, 105.0], [10.6, 105.0], [11.3, 106.0], [12.0, 107.6],
-  [14.2, 107.6], [16.5, 106.6], [18.4, 105.2], [20.4, 104.5],
-  [21.4, 103.0], [22.6, 103.5]
-]
+function escHtml(v) {
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function tierColor(tier) {
+  if (tier === '3S') return '#0369a1'
+  if (tier === '1S') return '#059669'
+  return '#d97706'
+}
 
 export function DealerLocatorPage() {
   const [tab, setTab] = useState('dealers') // dealers | inquiries
@@ -55,6 +61,8 @@ export function DealerLocatorPage() {
   const [originLat, setOriginLat] = useState(21.0285)
   const [originLng, setOriginLng] = useState(105.8542)
   const [maxKm, setMaxKm] = useState('')
+  const [locating, setLocating] = useState(false)
+  const [tileMode, setTileMode] = useState('esri')
   const [selectedDealer, setSelectedDealer] = useState(null)
 
   const [dealerModal, setDealerModal] = useState(null) // null | { mode: 'create'|'edit', form }
@@ -62,11 +70,19 @@ export function DealerLocatorPage() {
   const [inqForm, setInqForm] = useState({ customerName: '', customerPhone: '', productOrVehicle: 'Hyundai Santa Fe 2026', serviceType: 'TestDrive', dealerId: '', note: '' })
   const [flash, setFlash] = useState(null)
 
+  // Leaflet refs
+  const mapElRef = useRef(null)
+  const mapRef = useRef(null)
+  const tileRef = useRef(null)
+  const markersLayerRef = useRef(null)
+  const overlayLayerRef = useRef(null)
+  const markersByIdRef = useRef(new Map())
+
   const loadMetaAndPins = async () => {
     try {
       const [pr, pins] = await Promise.all([
         api.provinces(),
-        api.dealers({ page: 1, pageSize: 50 })
+        api.dealers({ page: 1, pageSize: 50, lat: originLat, lng: originLng })
       ])
       setProvinces(pr.data || [])
       const items = pins.data?.items || []
@@ -79,9 +95,12 @@ export function DealerLocatorPage() {
     try {
       const r = await api.dealers({
         q: q || undefined,
-        provinceCode: provinceFilter || undefined,
+        province: provinceFilter || undefined,
         tier: tierFilter || undefined,
-        service: serviceFilter || undefined,
+        serviceType: serviceFilter || undefined,
+        lat: originLat || undefined,
+        lng: originLng || undefined,
+        radiusKm: maxKm || undefined,
         page: p,
         pageSize: ps
       })
@@ -101,14 +120,46 @@ export function DealerLocatorPage() {
       const r = await api.nearestDealers({
         lat: latVal,
         lng: lngVal,
+        province: provinceFilter || undefined,
         tier: tierFilter || undefined,
-        service: serviceFilter || undefined,
-        maxDistanceKm: maxKm || undefined,
-        limit: 15
+        serviceType: serviceFilter || undefined,
+        radiusKm: maxKm || undefined,
+        limit: 5
       })
       setNearestRes(r.data)
-      if (r.data?.items?.[0]?.dealer) setSelectedDealer(r.data.items[0].dealer)
+      if (r.data?.items?.[0]?.dealer) {
+        setSelectedDealer(r.data.items[0].dealer)
+        if (mapRef.current) {
+          mapRef.current.flyTo([Number(latVal), Number(lngVal)], 11, { duration: 0.7 })
+        }
+      }
     } catch (e) { setFlash({ ok: false, text: e.message }) }
+  }
+
+  const locateMeAndFindNearest = () => {
+    if (!navigator.geolocation) {
+      setFlash({ ok: true, text: 'Trình duyệt không hỗ trợ GPS — đang tìm 5 đại lý gần tọa độ hiện tại.' })
+      runNearestSearch(Number(originLat), Number(originLng))
+      return
+    }
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(4))
+        const lng = Number(pos.coords.longitude.toFixed(4))
+        setOriginLat(lat)
+        setOriginLng(lng)
+        setLocating(false)
+        setFlash({ ok: true, text: `Đã lấy vị trí GPS (${lat}, ${lng}) — đang sắp xếp 5 đại lý gần nhất.` })
+        runNearestSearch(lat, lng)
+      },
+      () => {
+        setLocating(false)
+        setFlash({ ok: true, text: `Dùng tọa độ đang chọn (${originLat}, ${originLng}) để tìm 5 đại lý gần nhất.` })
+        runNearestSearch(Number(originLat), Number(originLng))
+      },
+      { enableHighAccuracy: false, timeout: 4500 }
+    )
   }
 
   useEffect(() => {
@@ -119,22 +170,186 @@ export function DealerLocatorPage() {
   useEffect(() => {
     if (tab === 'dealers') loadList(page, pageSize)
     else loadInquiries(page, pageSize)
-  }, [tab, page, pageSize, q, provinceFilter, tierFilter, serviceFilter])
+  }, [tab, page, pageSize, q, provinceFilter, tierFilter, serviceFilter, originLat, originLng, maxKm])
 
   const distanceByCode = useMemo(() => {
     const map = {}
     for (const item of nearestRes?.items || []) {
       map[item.dealer.code] = { distanceKm: item.distanceKm, withinGeoFence: item.withinGeoFence }
     }
+    for (const item of listData?.items || []) {
+      if (item.distanceKm != null && !map[item.code]) {
+        map[item.code] = { distanceKm: item.distanceKm, withinGeoFence: !!item.withinGeoFence }
+      }
+    }
     return map
-  }, [nearestRes])
+  }, [nearestRes, listData])
 
-  const silhouettePath = useMemo(() => {
-    return VN_SILHOUETTE_PTS.map(([lat, lng], idx) => {
-      const { x, y } = projectLatLng(lat, lng)
-      return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`
-    }).join(' ') + ' Z'
+  const mapPins = useMemo(() => {
+    return allPins.filter(d => {
+      if (provinceFilter) {
+        const p = provinceFilter.toLowerCase()
+        const matchProv = (d.provinceCode || '').toLowerCase() === p
+          || (d.provinceName || '').toLowerCase().includes(p)
+          || (d.districtOrWard || '').toLowerCase().includes(p)
+          || (d.address || '').toLowerCase().includes(p)
+        if (!matchProv) return false
+      }
+      if (tierFilter && (d.dealerTier || '').toLowerCase() !== tierFilter.toLowerCase()) return false
+      if (serviceFilter) {
+        const s = serviceFilter.toLowerCase()
+        if (s === '3s' && !d.is3S) return false
+        else if (s === 'showroom' && !d.hasShowroom) return false
+        else if (s === 'bodypaint' && !d.hasBodyPaint) return false
+        else if (s !== '3s' && s !== 'showroom' && s !== 'bodypaint' && !(d.services || '').toLowerCase().includes(s)) return false
+      }
+      return true
+    })
+  }, [allPins, provinceFilter, tierFilter, serviceFilter])
+
+  // Initialize Leaflet map once
+  useEffect(() => {
+    if (!mapElRef.current || mapRef.current) return
+    const map = L.map(mapElRef.current, {
+      center: [16.2, 106.5],
+      zoom: 6,
+      scrollWheelZoom: true,
+      zoomControl: true
+    })
+    const cfg = TILE_LAYERS.esri
+    tileRef.current = L.tileLayer(cfg.url, { maxZoom: 18, attribution: cfg.attribution }).addTo(map)
+    overlayLayerRef.current = L.layerGroup().addTo(map)
+    markersLayerRef.current = L.layerGroup().addTo(map)
+    mapRef.current = map
+    setTimeout(() => map.invalidateSize(), 200)
+
+    return () => {
+      map.remove()
+      mapRef.current = null
+      tileRef.current = null
+      markersLayerRef.current = null
+      overlayLayerRef.current = null
+      markersByIdRef.current.clear()
+    }
   }, [])
+
+  // Switch tile provider cleanly
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (tileRef.current) map.removeLayer(tileRef.current)
+    const cfg = TILE_LAYERS[tileMode] || TILE_LAYERS.esri
+    tileRef.current = L.tileLayer(cfg.url, { maxZoom: 18, attribution: cfg.attribution }).addTo(map)
+  }, [tileMode])
+
+  // Sync markers & popups with filtered dealers
+  useEffect(() => {
+    const map = mapRef.current
+    const layer = markersLayerRef.current
+    if (!map || !layer) return
+    layer.clearLayers()
+    markersByIdRef.current.clear()
+
+    mapPins.forEach(d => {
+      const isSel = selectedDealer?.id === d.id
+      const color = tierColor(d.dealerTier)
+      const distInfo = distanceByCode[d.code]
+      const badges = [
+        d.is3S ? '<span style="background:#e0f2fe;color:#0369a1;padding:2px 6px;border-radius:999px;font-size:11px;font-weight:600">3S</span>' : '',
+        d.hasShowroom ? '<span style="background:#dcfce7;color:#15803d;padding:2px 6px;border-radius:999px;font-size:11px;font-weight:600">Showroom</span>' : '',
+        d.hasBodyPaint ? '<span style="background:#fef3c7;color:#b45309;padding:2px 6px;border-radius:999px;font-size:11px;font-weight:600">Đồng sơn</span>' : ''
+      ].filter(Boolean).join(' ')
+
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${d.latitude},${d.longitude}`)}`
+      const popupHtml = `
+        <div style="min-width:225px;font-family:system-ui,-apple-system,sans-serif;line-height:1.45">
+          <div style="font-weight:700;font-size:13.5px;color:#0f172a;margin-bottom:4px">${escHtml(d.name)}</div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px">${badges}</div>
+          <div style="font-size:12px;color:#475569;margin-bottom:4px">${escHtml(d.address)}</div>
+          <div style="font-size:12px;color:#334155"><b>Giờ mở cửa:</b> ${escHtml(d.operatingHours)}</div>
+          <div style="font-size:12px;color:#334155"><b>Dịch vụ:</b> ${escHtml(d.services)}</div>
+          ${distInfo ? `<div style="font-size:12px;color:#059669;margin-top:3px"><b>Khoảng cách:</b> ${escHtml(distInfo.distanceKm)} km</div>` : ''}
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+            <a href="tel:${escHtml(d.hotline)}" style="background:#0369a1;color:#fff;padding:4px 9px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:600">Hotline: ${escHtml(d.hotline)}</a>
+            <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" style="background:#f1f5f9;color:#0f172a;padding:4px 9px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:600;border:1px solid #cbd5e1">Chỉ đường</a>
+          </div>
+        </div>
+      `
+
+      const marker = L.circleMarker([d.latitude, d.longitude], {
+        radius: isSel ? 10 : 7.5,
+        color: isSel ? '#0f172a' : '#ffffff',
+        weight: isSel ? 2.8 : 2,
+        fillColor: color,
+        fillOpacity: 0.94
+      }).bindPopup(popupHtml, { maxWidth: 290 })
+
+      marker.on('click', () => setSelectedDealer(d))
+      marker.addTo(layer)
+      markersByIdRef.current.set(d.id, marker)
+    })
+  }, [mapPins, selectedDealer, distanceByCode])
+
+  // Sync user GPS pin, Geo-Fence circle & nearest polyline
+  useEffect(() => {
+    const layer = overlayLayerRef.current
+    if (!layer) return
+    layer.clearLayers()
+
+    const oLat = Number(originLat)
+    const oLng = Number(originLng)
+    if (!Number.isNaN(oLat) && !Number.isNaN(oLng)) {
+      L.circleMarker([oLat, oLng], {
+        radius: 8,
+        color: '#dc2626',
+        weight: 2.5,
+        fillColor: '#ef4444',
+        fillOpacity: 0.45
+      })
+        .bindTooltip(`Vị trí tìm kiếm (${oLat}, ${oLng})`, { direction: 'top' })
+        .addTo(layer)
+    }
+
+    if (selectedDealer) {
+      L.circle([selectedDealer.latitude, selectedDealer.longitude], {
+        radius: (selectedDealer.geoFenceRadiusKm || 15) * 1000,
+        color: '#0369a1',
+        weight: 1.5,
+        dashArray: '5 5',
+        fillColor: '#0284c7',
+        fillOpacity: 0.1
+      }).addTo(layer)
+    }
+
+    const nearestTop = nearestRes?.items?.[0]?.dealer
+    if (nearestTop && !Number.isNaN(oLat) && !Number.isNaN(oLng)) {
+      L.polyline([[oLat, oLng], [nearestTop.latitude, nearestTop.longitude]], {
+        color: '#059669',
+        weight: 2.5,
+        dashArray: '6 4'
+      }).addTo(layer)
+    }
+  }, [originLat, originLng, selectedDealer, nearestRes])
+
+  // Pan map to filtered province bounds
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || mapPins.length === 0) return
+    if (provinceFilter) {
+      const bounds = L.latLngBounds(mapPins.map(d => [d.latitude, d.longitude]))
+      map.fitBounds(bounds.pad(0.25), { maxZoom: 12 })
+    }
+  }, [provinceFilter, mapPins])
+
+  const focusDealerOnMap = (dealer) => {
+    setSelectedDealer(dealer)
+    const map = mapRef.current
+    if (map && dealer?.latitude && dealer?.longitude) {
+      map.flyTo([dealer.latitude, dealer.longitude], 13, { duration: 0.6 })
+      const mk = markersByIdRef.current.get(dealer.id)
+      if (mk) setTimeout(() => mk.openPopup(), 350)
+    }
+  }
 
   const openCreateModal = () => {
     setDealerModal({
@@ -143,7 +358,7 @@ export function DealerLocatorPage() {
         code: '', name: '', dealerTier: '3S', brand: 'Hyundai',
         provinceCode: '01', districtOrWard: '', address: '',
         latitude: 21.0285, longitude: 105.8542,
-        services: 'Sales, Service, SpareParts', operatingHours: '08:00 - 18:00',
+        services: 'Sales, Service, SpareParts, BodyPaint', operatingHours: '08:00 - 18:00',
         hotline: '1900-636-099', email: '', geoFenceRadiusKm: 15, flagActive: true
       }
     })
@@ -201,11 +416,10 @@ export function DealerLocatorPage() {
     } catch (e) { setFlash({ ok: false, text: e.message }) }
   }
 
-  const originPt = projectLatLng(originLat, originLng)
   const topNearest = nearestRes?.items?.[0]
 
   useVinaPageExport({
-    title: tab === 'inquiries' ? 'Yêu cầu Đặt lịch & Điều phối Đại lý' : 'Mạng lưới Đại lý 3S/1S & Geo-Fencing',
+    title: tab === 'inquiries' ? 'Yêu cầu Đặt lịch & Điều phối Đại lý' : 'Bản đồ Định vị Đại lý 3S — DealerLocator',
     onExportExcel: () => tab === 'inquiries'
       ? exportCurrentTable(
           'xlsx',
@@ -230,19 +444,22 @@ export function DealerLocatorPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h1 className="card-title">Dealer Locator &amp; Geo-Fencing Hub (3S / 1S / Service Center Toàn quốc)</h1>
-            <div className="muted">Định vị đại lý gần nhất theo tọa độ Haversine (R=6.371 km), vùng bán kính Geo-Fence và điều phối lái thử / bảo hành</div>
+            <h1 className="card-title">Bản đồ Định vị Đại lý 3S — DealerLocator</h1>
+            <div className="muted">Bản đồ tương tác Leaflet (Esri Street / OSM miễn phí, không API key) · 25 đại lý Hyundai / VinaCore toàn quốc · Định vị Haversine GPS</div>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn sm" onClick={locateMeAndFindNearest} disabled={locating}>
+              <Icon name="compass" size={14} /> {locating ? 'Đang định vị...' : 'Tìm Đại lý gần tôi nhất'}
+            </button>
             <button type="button" className="btn sm ghost" onClick={() => setInqModal(true)}>Đặt lịch Lái thử / Dịch vụ</button>
-            <button type="button" className="btn sm" onClick={openCreateModal}>+ Thêm Đại lý</button>
+            <button type="button" className="btn sm ghost" onClick={openCreateModal}>+ Thêm Đại lý</button>
           </div>
         </div>
 
         {flash && <div className={`flash ${flash.ok ? 'ok' : 'err'}`}>{flash.text}</div>}
 
         <div className="kpi-grid">
-          <div className="kpi"><div className="kpi-label">Tổng Đại lý trên mạng lưới</div><div className="kpi-val">{allPins.length}</div><div className="kpi-sub">3S: {allPins.filter(d => d.dealerTier === '3S').length} · 1S/SC: {allPins.filter(d => d.dealerTier !== '3S').length}</div></div>
+          <div className="kpi"><div className="kpi-label">Tổng Đại lý trên mạng lưới</div><div className="kpi-val">{allPins.length}</div><div className="kpi-sub">3S: {allPins.filter(d => d.is3S || d.dealerTier === '3S').length} · Đồng sơn: {allPins.filter(d => d.hasBodyPaint).length}</div></div>
           <div className="kpi"><div className="kpi-label">Gần điểm tìm kiếm nhất</div><div className="kpi-val">{topNearest ? `${topNearest.distanceKm} km` : '—'}</div><div className="kpi-sub">{topNearest ? topNearest.dealer.name : 'Chọn tọa độ GPS'}</div></div>
           <div className="kpi"><div className="kpi-label">Trong vùng Geo-Fence</div><div className="kpi-val">{(nearestRes?.items || []).filter(i => i.withinGeoFence).length}</div><div className="kpi-sub">Theo bán kính phục vụ từng đại lý</div></div>
           <div className="kpi"><div className="kpi-label">Yêu cầu khách hàng</div><div className="kpi-val">{inqData.total}</div><div className="kpi-sub">Lái thử · Bảo dưỡng · Phụ tùng</div></div>
@@ -251,59 +468,42 @@ export function DealerLocatorPage() {
         <div className="split-grid">
           <div className="card" style={{ marginBottom: 0, background: '#f8fafc' }}>
             <div className="card-header" style={{ paddingBottom: 8, marginBottom: 10 }}>
-              <h2 className="card-title">Bản đồ Mạng lưới Đại lý Việt Nam &amp; Vùng Geo-Fence</h2>
-              <span className="pill">SVG Geographic Projection</span>
+              <h2 className="card-title">Bản đồ Tương tác Đại lý Toàn quốc ({mapPins.length} điểm)</h2>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className={`btn xs ${tileMode === 'esri' ? '' : 'ghost'}`}
+                  onClick={() => setTileMode('esri')}
+                >Esri Street</button>
+                <button
+                  type="button"
+                  className={`btn xs ${tileMode === 'osm' ? '' : 'ghost'}`}
+                  onClick={() => setTileMode('osm')}
+                >OSM</button>
+                <button
+                  type="button"
+                  className="btn xs ghost"
+                  onClick={() => mapRef.current?.setView([16.2, 106.5], 6)}
+                >Toàn quốc</button>
+              </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', background: '#fff', border: '1px solid var(--border)', borderRadius: 10, padding: 8 }}>
-              <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} style={{ width: '100%', maxWidth: 420, height: 'auto', display: 'block' }}>
-                <rect x="0" y="0" width={MAP_W} height={MAP_H} rx="10" fill="#f0f9ff" />
-                {[10, 14, 18, 22].map(lat => {
-                  const pt = projectLatLng(lat, 102.5)
-                  return (
-                    <g key={lat}>
-                      <line x1="20" y1={pt.y} x2={MAP_W - 20} y2={pt.y} stroke="#bae6fd" strokeDasharray="4 4" />
-                      <text x="24" y={pt.y - 3} fontSize="9.5" fill="#64748b">{lat}°N</text>
-                    </g>
-                  )
-                })}
-                <path d={silhouettePath} fill="#e0f2fe" stroke="#0284c7" strokeWidth="1.6" />
-
-                {selectedDealer && (() => {
-                  const pt = projectLatLng(selectedDealer.latitude, selectedDealer.longitude)
-                  const pxRadius = Math.max(12, (selectedDealer.geoFenceRadiusKm || 15) * 0.8)
-                  return <circle cx={pt.x} cy={pt.y} r={pxRadius} fill="rgba(3, 105, 161, 0.14)" stroke="#0369a1" strokeDasharray="3 3" />
-                })()}
-
-                {topNearest && (() => {
-                  const np = projectLatLng(topNearest.dealer.latitude, topNearest.dealer.longitude)
-                  return <line x1={originPt.x} y1={originPt.y} x2={np.x} y2={np.y} stroke="#059669" strokeWidth="2" strokeDasharray="5 3" />
-                })()}
-
-                {allPins.map(d => {
-                  const pt = projectLatLng(d.latitude, d.longitude)
-                  const isSel = selectedDealer?.id === d.id
-                  const fill = d.dealerTier === '3S' ? '#0369a1' : d.dealerTier === '1S' ? '#059669' : '#d97706'
-                  return (
-                    <g key={d.id} style={{ cursor: 'pointer' }} onClick={() => setSelectedDealer(d)}>
-                      <title>{`${d.code} · ${d.name} (${d.dealerTier})`}</title>
-                      {isSel && <circle cx={pt.x} cy={pt.y} r="10" fill="none" stroke="#0f172a" strokeWidth="1.8" />}
-                      <circle cx={pt.x} cy={pt.y} r={isSel ? 6.5 : 4.8} fill={fill} stroke="#fff" strokeWidth="1.5" />
-                    </g>
-                  )
-                })}
-
-                <g>
-                  <title>{`Điểm tìm kiếm GPS (${originLat}, ${originLng})`}</title>
-                  <circle cx={originPt.x} cy={originPt.y} r="7" fill="#dc2626" fillOpacity="0.22" stroke="#dc2626" strokeWidth="1.6" />
-                  <circle cx={originPt.x} cy={originPt.y} r="3" fill="#dc2626" />
-                </g>
-              </svg>
-            </div>
+            <div
+              ref={mapElRef}
+              style={{
+                width: '100%',
+                height: 460,
+                borderRadius: 10,
+                border: '1px solid var(--border)',
+                overflow: 'hidden',
+                zIndex: 1
+              }}
+            />
             <div style={{ display: 'flex', gap: 12, marginTop: 10, fontSize: 12, flexWrap: 'wrap' }}>
               <span><b style={{ color: '#0369a1' }}>●</b> 3S Toàn diện</span>
               <span><b style={{ color: '#059669' }}>●</b> Showroom 1S</span>
               <span><b style={{ color: '#d97706' }}>●</b> Service Center</span>
               <span><b style={{ color: '#dc2626' }}>◎</b> Vị trí khách hàng</span>
+              <span className="muted">Nhấn vào điểm trên bản đồ để xem Hotline &amp; Chỉ đường</span>
             </div>
           </div>
 
@@ -311,10 +511,18 @@ export function DealerLocatorPage() {
             <div className="card" style={{ marginBottom: 0 }}>
               <div className="card-header" style={{ paddingBottom: 8, marginBottom: 10 }}>
                 <h2 className="card-title">Tìm Đại lý Gần nhất (Haversine GPS)</h2>
+                <button type="button" className="btn xs" onClick={locateMeAndFindNearest} disabled={locating}>
+                  {locating ? '...' : 'Gần tôi nhất'}
+                </button>
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
                 {PRESET_ORIGINS.map(p => (
-                  <button key={p.code} type="button" className="btn xs ghost" onClick={() => { setOriginLat(p.lat); setOriginLng(p.lng); runNearestSearch(p.lat, p.lng) }}>
+                  <button
+                    key={p.label}
+                    type="button"
+                    className="btn xs ghost"
+                    onClick={() => { setOriginLat(p.lat); setOriginLng(p.lng); runNearestSearch(p.lat, p.lng) }}
+                  >
                     {p.label}
                   </button>
                 ))}
@@ -325,14 +533,25 @@ export function DealerLocatorPage() {
                 <div><label>Bán kính tối đa (km)</label><input type="number" placeholder="Tất cả" value={maxKm} onChange={e => setMaxKm(e.target.value)} /></div>
               </div>
               <button type="button" className="btn sm" onClick={() => runNearestSearch(Number(originLat), Number(originLng))}>
-                <Icon name="compass" size={14} /> Quét Haversine Gần nhất
+                <Icon name="compass" size={14} /> Quét 5 Đại lý gần nhất
               </button>
 
               {nearestRes?.items?.length > 0 && (
                 <div style={{ marginTop: 12 }}>
-                  <div className="muted" style={{ marginBottom: 6 }}>Top đại lý gần <b>{nearestRes.originLabel}</b>:</div>
-                  {nearestRes.items.slice(0, 4).map((it, idx) => (
-                    <div key={it.dealer.id} onClick={() => setSelectedDealer(it.dealer)} style={{ padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8, marginBottom: 6, cursor: 'pointer', background: selectedDealer?.id === it.dealer.id ? 'var(--brand-soft)' : '#fff' }}>
+                  <div className="muted" style={{ marginBottom: 6 }}>Top {nearestRes.items.length} đại lý gần <b>{nearestRes.originLabel}</b>:</div>
+                  {nearestRes.items.slice(0, 5).map((it, idx) => (
+                    <div
+                      key={it.dealer.id}
+                      onClick={() => focusDealerOnMap(it.dealer)}
+                      style={{
+                        padding: '8px 10px',
+                        border: '1px solid var(--border)',
+                        borderRadius: 8,
+                        marginBottom: 6,
+                        cursor: 'pointer',
+                        background: selectedDealer?.id === it.dealer.id ? 'var(--brand-soft)' : '#fff'
+                      }}
+                    >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                         <strong>#{idx + 1} {it.dealer.name}</strong>
                         <span className={`badge ${it.withinGeoFence ? 'success' : 'secondary'}`}>{it.distanceKm} km {it.withinGeoFence ? '· Trong GeoFence' : ''}</span>
@@ -348,7 +567,11 @@ export function DealerLocatorPage() {
               <div className="card" style={{ marginBottom: 0 }}>
                 <div className="card-header" style={{ paddingBottom: 8, marginBottom: 10 }}>
                   <h2 className="card-title">{selectedDealer.code} — {selectedDealer.name}</h2>
-                  <span className="badge primary">{selectedDealer.dealerTier} · {selectedDealer.brand}</span>
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    <span className="badge primary">{selectedDealer.dealerTier}</span>
+                    {selectedDealer.hasShowroom && <span className="badge success">Showroom</span>}
+                    {selectedDealer.hasBodyPaint && <span className="badge warning">Đồng sơn</span>}
+                  </div>
                 </div>
                 <div className="detail-kv-grid" style={{ border: '1px solid var(--border)', borderRadius: 8 }}>
                   <div className="detail-kv"><div className="detail-kv-label">Tỉnh / Khu vực</div><div className="detail-kv-val">{selectedDealer.provinceName} ({selectedDealer.districtOrWard})</div></div>
@@ -357,6 +580,20 @@ export function DealerLocatorPage() {
                   <div className="detail-kv"><div className="detail-kv-label">Bán kính Geo-Fence</div><div className="detail-kv-val">{selectedDealer.geoFenceRadiusKm} km</div></div>
                   <div className="detail-kv full"><div className="detail-kv-label">Địa chỉ</div><div className="detail-kv-val">{selectedDealer.address}</div></div>
                   <div className="detail-kv full"><div className="detail-kv-label">Dịch vụ</div><div className="detail-kv-val">{selectedDealer.services}</div></div>
+                </div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                  <a className="btn xs" href={`tel:${selectedDealer.hotline}`}>Gọi Hotline</a>
+                  <a
+                    className="btn xs ghost"
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${selectedDealer.latitude},${selectedDealer.longitude}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >Chỉ đường Google Maps</a>
+                  <button
+                    type="button"
+                    className="btn xs ghost"
+                    onClick={() => { setInqForm(f => ({ ...f, dealerId: String(selectedDealer.id) })); setInqModal(true) }}
+                  >Đặt lịch tại đại lý này</button>
                 </div>
               </div>
             )}
@@ -371,24 +608,27 @@ export function DealerLocatorPage() {
         </div>
 
         <div className="toolbar">
-          <input style={{ maxWidth: 260 }} placeholder="Tìm mã ĐL, tên, địa chỉ, hotline..." value={q} onChange={e => { setQ(e.target.value); setPage(1) }} />
+          <input style={{ maxWidth: 240 }} placeholder="Tìm mã ĐL, tên, địa chỉ, hotline..." value={q} onChange={e => { setQ(e.target.value); setPage(1) }} />
           {tab === 'dealers' && (
             <>
-              <select style={{ maxWidth: 190 }} value={provinceFilter} onChange={e => { setProvinceFilter(e.target.value); setPage(1) }}>
+              <select style={{ maxWidth: 195 }} value={provinceFilter} onChange={e => { setProvinceFilter(e.target.value); setPage(1) }}>
                 <option value="">Tất cả Tỉnh/TP</option>
                 {provinces.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}
+                <option value="Bình Dương">Bình Dương (Thủ Dầu Một)</option>
               </select>
-              <select style={{ maxWidth: 160 }} value={tierFilter} onChange={e => { setTierFilter(e.target.value); setPage(1) }}>
+              <select style={{ maxWidth: 150 }} value={tierFilter} onChange={e => { setTierFilter(e.target.value); setPage(1) }}>
                 <option value="">Tất cả Hạng</option>
                 <option value="3S">3S</option>
                 <option value="1S">1S</option>
                 <option value="ServiceCenter">ServiceCenter</option>
               </select>
-              <select style={{ maxWidth: 180 }} value={serviceFilter} onChange={e => { setServiceFilter(e.target.value); setPage(1) }}>
+              <select style={{ maxWidth: 185 }} value={serviceFilter} onChange={e => { setServiceFilter(e.target.value); setPage(1) }}>
                 <option value="">Tất cả Dịch vụ</option>
-                <option value="Sales">Sales (Bán xe)</option>
-                <option value="Service">Service (Bảo dưỡng)</option>
-                <option value="SpareParts">SpareParts (Phụ tùng)</option>
+                <option value="3S">Chuẩn 3S Toàn diện</option>
+                <option value="Showroom">Showroom Bán xe</option>
+                <option value="BodyPaint">Xưởng Đồng sơn (BodyPaint)</option>
+                <option value="Service">Bảo dưỡng (Service)</option>
+                <option value="SpareParts">Phụ tùng (SpareParts)</option>
                 <option value="EV Charging">Trạm sạc EV</option>
               </select>
             </>
@@ -399,21 +639,27 @@ export function DealerLocatorPage() {
           <>
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Mã ĐL</th><th>Đại lý</th><th>Hạng</th><th>Tỉnh/TP</th><th>Dịch vụ</th><th>GeoFence</th><th>Khoảng cách GPS</th><th>Hotline</th><th>Thao tác</th></tr></thead>
+                <thead><tr><th>Mã ĐL</th><th>Đại lý</th><th>Hạng / Tiện ích</th><th>Tỉnh/TP</th><th>Dịch vụ</th><th>GeoFence</th><th>Khoảng cách GPS</th><th>Hotline</th><th>Thao tác</th></tr></thead>
                 <tbody>
                   {(listData.items || []).map(d => {
-                    const distInfo = distanceByCode[d.code]
+                    const distInfo = distanceByCode[d.code] || (d.distanceKm != null ? { distanceKm: d.distanceKm, withinGeoFence: d.withinGeoFence } : null)
                     return (
-                      <tr key={d.id} className="clickable" onClick={() => setSelectedDealer(d)}>
+                      <tr key={d.id} className="clickable" onClick={() => focusDealerOnMap(d)}>
                         <td className="mono"><strong>{d.code}</strong></td>
                         <td><div><strong>{d.name}</strong></div><div className="muted" style={{ fontSize: 11.5 }}>{d.address}</div></td>
-                        <td><span className={`badge ${d.dealerTier === '3S' ? 'primary' : d.dealerTier === '1S' ? 'success' : 'warning'}`}>{d.dealerTier}</span></td>
+                        <td>
+                          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                            <span className={`badge ${d.dealerTier === '3S' ? 'primary' : d.dealerTier === '1S' ? 'success' : 'warning'}`}>{d.dealerTier}</span>
+                            {d.hasBodyPaint && <span className="badge secondary">Đồng sơn</span>}
+                          </div>
+                        </td>
                         <td>{d.provinceName}</td>
                         <td style={{ fontSize: 12 }}>{d.services}</td>
                         <td className="tnum">{d.geoFenceRadiusKm} km</td>
                         <td>{distInfo ? <span className={`badge ${distInfo.withinGeoFence ? 'success' : 'secondary'}`}>{distInfo.distanceKm} km</span> : '—'}</td>
                         <td className="mono">{d.hotline}</td>
                         <td onClick={e => e.stopPropagation()} style={{ whiteSpace: 'nowrap' }}>
+                          <button type="button" className="btn xs ghost" onClick={() => focusDealerOnMap(d)}>Xem Map</button>{' '}
                           <button type="button" className="btn xs ghost" onClick={() => openEditModal(d)}>Sửa</button>{' '}
                           <button type="button" className="btn xs danger" onClick={() => removeDealer(d)}>Xóa</button>
                         </td>
