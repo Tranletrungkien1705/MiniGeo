@@ -8,12 +8,14 @@ import { BorderGatesPage, EstimatorPage, FreightZonesPage, LeadTimesPage } from 
 import { DealerLocatorPage } from './pages/DealerLocatorPage'
 import './vinacore-ui/styles/vinacore-responsive.css'
 import {
-  VinaAppRail,
+  VinaAppSwitcherButton,
   VinaCopilotDrawer,
   VinaConsentCheckbox,
   VinaI18nProvider,
   VinaLanguageSwitcher,
+  VinaNotifBell,
   VinaPageExportProvider,
+  VinaRowDetailHost,
   getSsoAuthority,
   setSsoAuthority,
   submitVinaConsent,
@@ -84,7 +86,7 @@ function ShellLayout() {
   const [navFilter, setNavFilter] = useState('')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [ssoError, setSsoError] = useState(() => readSsoError())
-  const [openGroups, setOpenGroups] = useState(() => new Set())
+  const [openGroups, setOpenGroups] = useState({})
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [seedInfo, setSeedInfo] = useState(null)
@@ -191,15 +193,9 @@ function ShellLayout() {
     return Array.from(map, ([group, items]) => ({ group, items }))
   }, [visibleSubs])
 
-  useEffect(() => {
-    if (navFilter.trim()) {
-      setOpenGroups(p => {
-        const n = new Set(p)
-        groupedSubs.forEach(g => n.add(g.group))
-        return n
-      })
-    }
-  }, [navFilter, groupedSubs])
+  const toggleGroup = (groupKey) => {
+    setOpenGroups(prev => ({ ...prev, [groupKey]: !prev[groupKey] }))
+  }
 
   const canExport = EXPORT_ROUTES.includes(loc.pathname) &&
     (typeof exportConfig?.onExportExcel === 'function' || typeof exportConfig?.onExportPdf === 'function')
@@ -258,20 +254,33 @@ function ShellLayout() {
   }
 
   return (
-    <div style={{ display: 'flex', alignItems: 'stretch', width: '100%' }}>
-    <VinaAppRail activeKey="SSO" />
-    <div className={`geo-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`} style={{ flex: 1, minWidth: 0 }}>
+    <div className={`geo-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      <VinaRowDetailHost />
       <header className="geo-topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <button type="button" className="geo-mobile-toggle" onClick={() => setMobileNavOpen(o => !o)} aria-label="Mở menu">
-            <Icon name="list" size={18} />
+        <div className="geo-topbar-left">
+          <button
+            type="button"
+            className="geo-mobile-toggle"
+            onClick={() => setMobileNavOpen(o => !o)}
+            aria-label="Mở menu"
+            aria-expanded={mobileNavOpen}
+          >
+            <Icon name="menu" size={18} />
           </button>
-          <button type="button" className="geo-top-btn geo-desktop-toggle" onClick={() => setSidebarCollapsed(v => !v)} aria-label="Thu gọn / mở rộng menu" aria-pressed={sidebarCollapsed}>
-            {sidebarCollapsed ? '☰' : '⇄'}
+          <button
+            type="button"
+            className="vc-tb-btn vc-tb-icon geo-desktop-toggle"
+            onClick={() => setSidebarCollapsed(v => !v)}
+            title={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
+            aria-label={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
+            aria-pressed={sidebarCollapsed}
+          >
+            <Icon name={sidebarCollapsed ? 'panel-left-open' : 'panel-left-close'} size={18} />
           </button>
+          <VinaAppSwitcherButton />
           <NavLink to="/" className="geo-brand">
             <div className="geo-brand-mark">MG</div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div className="geo-brand-name">MiniGeo</div>
               <div className="geo-brand-sub">Địa giới &amp; Logistics VN 2025</div>
             </div>
@@ -283,25 +292,23 @@ function ShellLayout() {
           <strong>{activeItem?.label}</strong>
         </div>
         <div className="geo-top-right">
-          <button type="button" className="geo-top-btn" onClick={() => setCmdOpen(true)}>
-            <Icon name="search" size={14} /><span>Tìm nhanh</span><span className="geo-kbd">Ctrl+K</span>
+          <button type="button" className="vc-tb-btn geo-cmd-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh (Ctrl+K)">
+            <Icon name="search" size={15} /><span className="geo-cmd-label">Tìm nhanh</span><span className="geo-kbd">Ctrl+K</span>
           </button>
+          <VinaNotifBell />
           <VinaLanguageSwitcher />
-          <span className="geo-top-btn" style={{ cursor: 'default' }}>
+          <span className="geo-top-user" title={`${session.tenant ? `[${session.tenant}] ` : ''}${session.name || session.email || 'Tài khoản'}`}>
             {session.tenant ? `[${session.tenant}] ` : ''}{session.name || session.email || 'Tài khoản'}
           </span>
-          <button type="button" className="geo-top-btn" onClick={handleLogout}>
-            <span>Đăng xuất</span>
+          <button type="button" className="vc-tb-btn geo-logout-btn" onClick={handleLogout} title="Đăng xuất">
+            <Icon name="logout" size={15} /><span className="geo-logout-label">Đăng xuất</span>
           </button>
-          <a href={session.ssoPortalUrl || `${(session.ssoAuthority || getSsoAuthority() || '').replace(/\/+$/, '')}/portal`} target="_blank" rel="noreferrer" className="geo-top-btn">
-            <span>Portal</span><Icon name="external" size={13} />
-          </a>
         </div>
       </header>
 
       <div className="geo-body">
         {mobileNavOpen && <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} />}
-        <aside className={`geo-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
+        <aside className={`geo-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`} aria-label="Điều hướng MiniGeo">
           <div className="geo-sidebar-head">
             <span className="geo-sidebar-title">Nhóm chức năng</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -310,41 +317,43 @@ function ShellLayout() {
               </button>
               {mobileNavOpen && (
                 <button type="button" className="geo-collapse-btn" onClick={() => setMobileNavOpen(false)} aria-label="Đóng menu">
-                  ✕
+                  <Icon name="x" size={15} />
                 </button>
               )}
             </div>
           </div>
           <div className="geo-sidebar-search">
-            <input value={navFilter} onChange={e => setNavFilter(e.target.value)} placeholder="Tìm chức năng…" />
+            <input value={navFilter} onChange={e => setNavFilter(e.target.value)} placeholder="Lọc nhanh menu..." aria-label="Lọc nhanh menu..." />
           </div>
           <nav className="geo-subnav">
             {groupedSubs.map(g => {
-              const isOpen = navFilter.trim() ? true : openGroups.has(g.group)
+              const isOpen = Boolean(navFilter.trim()) || Boolean(openGroups[g.group])
               return (
                 <div key={g.group} className="geo-nav-section">
                   <button
                     type="button"
-                    className="geo-nav-group-btn"
+                    className={`geo-nav-group-btn${isOpen ? ' is-open' : ''}`}
                     aria-expanded={isOpen}
-                    onClick={() => setOpenGroups(p => {
-                      const n = new Set(p)
-                      if (n.has(g.group)) n.delete(g.group); else n.add(g.group)
-                      return n
-                    })}
+                    onClick={() => toggleGroup(g.group)}
                   >
-                    <span>{g.group}</span>
-                    <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+                    <span className="geo-nav-group-label">{g.group}</span>
+                    <span className="geo-nav-chev" aria-hidden="true">
+                      <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={15} />
+                    </span>
                   </button>
-                  {isOpen && g.items.map(it => {
-                    const isItemActive = matchItem(it, loc.pathname, loc.search)
-                    return (
-                      <NavLink key={it.to} to={it.to} end={it.end} onClick={() => setMobileNavOpen(false)} className={`geo-sublink ${isItemActive ? 'active' : ''}`}>
-                        <Icon name={it.icon} size={15} /><span>{it.label}</span>
-                        {it.tag && <span className="geo-sub-badge">{it.tag}</span>}
-                      </NavLink>
-                    )
-                  })}
+                  {isOpen && (
+                    <div className="geo-nav-items">
+                      {g.items.map(it => {
+                        const isItemActive = matchItem(it, loc.pathname, loc.search)
+                        return (
+                          <NavLink key={it.to} to={it.to} end={it.end} onClick={() => setMobileNavOpen(false)} className={`geo-sublink ${isItemActive ? 'active' : ''}`}>
+                            <Icon name={it.icon} size={15} /><span className="geo-sublink-text">{it.label}</span>
+                            {it.tag && <span className="geo-sub-badge">{it.tag}</span>}
+                          </NavLink>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -468,7 +477,6 @@ function ShellLayout() {
       />
 
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={flatItems} onNavigate={p => navigate(p)} />
-    </div>
     </div>
   )
 }
