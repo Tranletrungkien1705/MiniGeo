@@ -37,8 +37,8 @@ var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY")?.Trim().T
 if (string.IsNullOrWhiteSpace(ssoAuthority))
 {
     if (builder.Environment.IsProduction())
-        throw new InvalidOperationException("SSO_AUTHORITY chưa được cấu hình (bắt buộc ở môi trường Production).");
-    ssoAuthority = "https://minisso-pw2f.onrender.com"; // chỉ dùng cho Development
+        throw new InvalidOperationException("SSO_AUTHORITY chÆ°a Ä‘Æ°á»£c cáº¥u hĂ¬nh (báº¯t buá»™c á»Ÿ mĂ´i trÆ°á»ng Production).");
+    ssoAuthority = "https://minisso-pw2f.onrender.com"; // chá»‰ dĂ¹ng cho Development
 }
 var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
@@ -109,7 +109,7 @@ builder.Services.AddAuthorization(o =>
     o.FallbackPolicy = gatePolicy;
 });
 
-// Whitelist host cụ thể (CORS_ALLOWED_HOSTS, phân tách bằng dấu phẩy) — không cho phép wildcard *.onrender.com.
+// Whitelist host cá»¥ thá»ƒ (CORS_ALLOWED_HOSTS, phĂ¢n tĂ¡ch báº±ng dáº¥u pháº©y) â€” khĂ´ng cho phĂ©p wildcard *.onrender.com.
 var AllowedCorsHosts = new HashSet<string>(
     (Environment.GetEnvironmentVariable("CORS_ALLOWED_HOSTS") ?? "")
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
@@ -189,6 +189,7 @@ FleetObs.ReportLicense(ssoAuthority, "minigeo");
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseVinaSsoSilentRefresh();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -204,14 +205,14 @@ app.MapGet("/api/seed-status", () => Results.Ok(new
     seedError
 }));
 
-// API tham chiếu công khai (dữ liệu hành chính dùng chung cho cả fleet).
+// API tham chiáº¿u cĂ´ng khai (dá»¯ liá»‡u hĂ nh chĂ­nh dĂ¹ng chung cho cáº£ fleet).
 app.MapGet("/api/provinces", async (string? region, IGeoService svc) =>
     Results.Ok((await svc.ProvincesAsync(region)).Select(p => new { p.Code, p.Name, p.Kind, p.Region, p.MergedFrom, p.TaxAuthorityCode, p.DefaultZoneCode })));
 
 app.MapGet("/api/province/{code}", async (string code, IGeoService svc) =>
 {
     var p = await svc.GetProvinceAsync(code);
-    if (p == null) return Results.NotFound(new { error = "Không tìm thấy tỉnh." });
+    if (p == null) return Results.NotFound(new { error = "KhĂ´ng tĂ¬m tháº¥y tá»‰nh." });
     return Results.Ok(new
     {
         p.Code, p.Name, p.Kind, p.Region, p.MergedFrom, p.TaxAuthorityCode, p.DefaultZoneCode,
@@ -222,7 +223,7 @@ app.MapGet("/api/province/{code}", async (string code, IGeoService svc) =>
 
 app.MapGet("/api/search", async (string q, IGeoService svc) => Results.Ok(await svc.SearchAsync(q ?? "")));
 
-// Chuyển địa chỉ cũ → mới (sau sáp nhập 2025).
+// Chuyá»ƒn Ä‘á»‹a chá»‰ cÅ© â†’ má»›i (sau sĂ¡p nháº­p 2025).
 app.MapGet("/api/convert", async (string old, IGeoService svc) =>
 {
     var r = await svc.ConvertAsync(old ?? "");
@@ -235,9 +236,9 @@ app.MapPost("/api/v1/auth/workspace-session", (
     HttpContext http,
     IDataProtectionProvider dp) =>
 {
-    var role = string.IsNullOrWhiteSpace(req.Role) ? "Điều phối Logistics" : req.Role.Trim();
+    var role = string.IsNullOrWhiteSpace(req.Role) ? "Äiá»u phá»‘i Logistics" : req.Role.Trim();
     var userId = string.IsNullOrWhiteSpace(req.UserId) ? $"geo-{role.ToLowerInvariant().Replace(" ", "-")}" : req.UserId.Trim();
-    var fullName = string.IsNullOrWhiteSpace(req.FullName) ? $"Chuyên viên {role}" : req.FullName.Trim();
+    var fullName = string.IsNullOrWhiteSpace(req.FullName) ? $"ChuyĂªn viĂªn {role}" : req.FullName.Trim();
     var token = GeoLocatorCopilotPlatformExtensions.ProtectSessionCookie(dp, userId, req.Email, fullName, role);
     http.Response.Cookies.Append(GeoLocatorCopilotPlatformExtensions.SessionCookieName, token, new CookieOptions
     {
