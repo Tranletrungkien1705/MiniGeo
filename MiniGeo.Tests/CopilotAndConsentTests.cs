@@ -117,9 +117,20 @@ public sealed class CopilotAndConsentTests
     {
         await using var host = await PlatformTestHost.CreateAsync();
 
-        // 1. Guest meta + Haversine nearest dealers + list by province + coverage zone
+        // 1. Meta + Unauthenticated blocked (401)
         var meta = await host.Client.GetFromJsonAsync<JsonElement>("/api/v1/copilot/meta");
         Assert.Equal("GeoLocatorCopilot", meta.GetProperty("persona").GetProperty("botName").GetString());
+
+        var unauthChat = await host.Client.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Tìm đại lý gần nhất tại Hà Nội" });
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthChat.StatusCode);
+
+        // 2. RBAC: Guest session blocked (401/403)
+        await host.Client.PostAsJsonAsync("/api/v1/auth/workspace-session", new WorkspaceReq("guest-01", "Guest"));
+        var guestCreate = await host.Client.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Tạo phiếu tư vấn đại lý cho anh Minh 0903123456" });
+        Assert.True(guestCreate.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden);
+
+        // 3. CSKH / Điều phối Logistics: Read tools + stages PendingAction -> Confirm creates DealerInquiryLog in DB!
+        await host.Client.PostAsJsonAsync("/api/v1/auth/workspace-session", new WorkspaceReq("cskh-01", "CSKH"));
 
         var nearest = await host.Client.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Tìm đại lý gần nhất tại Hà Nội" });
         Assert.Equal(HttpStatusCode.OK, nearest.StatusCode);
@@ -132,13 +143,6 @@ public sealed class CopilotAndConsentTests
         var coverage = await host.Client.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Kiểm tra vùng phủ dịch vụ và giá cước Hà Nội" });
         Assert.Equal(HttpStatusCode.OK, coverage.StatusCode);
         Assert.Equal("check_service_coverage_zone", (await coverage.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("toolExecuted").GetString());
-
-        // 2. RBAC: Guest blocked on create_dealer_inquiry_draft (403)
-        var guestCreate = await host.Client.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Tạo phiếu tư vấn đại lý cho anh Minh 0903123456" });
-        Assert.Equal(HttpStatusCode.Forbidden, guestCreate.StatusCode);
-
-        // 3. CSKH / Điều phối Logistics: stages PendingAction -> Confirm creates DealerInquiryLog in DB!
-        await host.Client.PostAsJsonAsync("/api/v1/auth/workspace-session", new WorkspaceReq("cskh-01", "CSKH"));
         int inqBefore;
         using (var s1 = host.App.Services.CreateScope())
         {
