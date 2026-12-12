@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Routes, Route, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Routes, Route, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from './api'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Dashboard, Hierarchy, Provinces, WardsDirectory } from './pages/DirectoryPages'
@@ -8,7 +8,6 @@ import { BorderGatesPage, EstimatorPage, FreightZonesPage, LeadTimesPage } from 
 import { DealerLocatorPage } from './pages/DealerLocatorPage'
 import './vinacore-ui/styles/vinacore-responsive.css'
 import {
-  VinaAppSwitcherButton,
   VinaCopilotDrawer,
   VinaConsentCheckbox,
   VinaI18nProvider,
@@ -21,6 +20,7 @@ import {
   submitVinaConsent,
   useVinaPageExportContext
 } from './vinacore-ui'
+import { VinaSkyTopbar } from './vinacore-ui/components/VinaSkyTopbar.jsx'
 
 const MODULES = [
   {
@@ -79,15 +79,14 @@ function matchItem(it, pathname, search = '') {
   if (itQuery) {
     return pathname === itPath && search.includes(itQuery)
   }
+  if (itPath === '/border-gates' && search.includes('tab=reroute')) {
+    return false
+  }
   return it.end ? pathname === itPath : pathname === itPath || pathname.startsWith(itPath + '/')
 }
 
 function ShellLayout() {
-  const [navFilter, setNavFilter] = useState('')
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [ssoError, setSsoError] = useState(() => readSsoError())
-  const [openGroups, setOpenGroups] = useState({})
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [seedInfo, setSeedInfo] = useState(null)
   const [geoRole, setGeoRole] = useState('Điều phối Logistics')
@@ -200,27 +199,24 @@ function ShellLayout() {
 
   useEffect(() => { syncWorkspaceRole(geoRole) }, [])
 
-  useEffect(() => { setMobileNavOpen(false) }, [loc.pathname])
-
   const flatItems = useMemo(() => SIDEBAR_TIERS.map(it => ({ ...it, path: it.to })), [])
   const activeMod = useMemo(() => MODULES.find(m => m.items.some(it => matchItem(it, loc.pathname, loc.search))) || MODULES[0], [loc.pathname, loc.search])
   const activeItem = useMemo(() => flatItems.find(it => matchItem(it, loc.pathname, loc.search)) || activeMod.items[0], [flatItems, activeMod, loc.pathname, loc.search])
-  const visibleSubs = useMemo(() => {
-    const q = navFilter.trim().toLowerCase()
-    return q ? SIDEBAR_TIERS.filter(it => `${it.label} ${it.tag} ${it.group}`.toLowerCase().includes(q)) : SIDEBAR_TIERS
-  }, [navFilter])
-  const groupedSubs = useMemo(() => {
-    const map = new Map()
-    visibleSubs.forEach(it => {
-      if (!map.has(it.group)) map.set(it.group, [])
-      map.get(it.group).push(it)
-    })
-    return Array.from(map, ([group, items]) => ({ group, items }))
-  }, [visibleSubs])
 
-  const toggleGroup = (groupKey) => {
-    setOpenGroups(prev => ({ ...prev, [groupKey]: !prev[groupKey] }))
-  }
+  const skyGroups = useMemo(() => {
+    return MODULES.map(m => ({
+      id: m.id,
+      label: m.label,
+      items: m.items.map(it => ({
+        id: `${m.id}:${it.to}`,
+        label: it.label,
+        to: it.to,
+        end: it.end,
+        badge: it.tag,
+        active: matchItem(it, loc.pathname, loc.search)
+      }))
+    }))
+  }, [loc.pathname, loc.search])
 
   const canExport = EXPORT_ROUTES.includes(loc.pathname) &&
     (typeof exportConfig?.onExportExcel === 'function' || typeof exportConfig?.onExportPdf === 'function')
@@ -278,150 +274,67 @@ function ShellLayout() {
   }
 
   return (
-    <div className={`geo-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+    <div className="vsky-shell">
       <VinaRowDetailHost />
-      <header className="geo-topbar">
-        <div className="geo-topbar-left">
-          <button
-            type="button"
-            className="geo-mobile-toggle"
-            onClick={() => setMobileNavOpen(o => !o)}
-            aria-label="Mở menu"
-            aria-expanded={mobileNavOpen}
-          >
-            <Icon name="menu" size={18} />
-          </button>
-          <button
-            type="button"
-            className="vc-tb-btn vc-tb-icon geo-desktop-toggle"
-            onClick={() => setSidebarCollapsed(v => !v)}
-            title={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
-            aria-label={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
-            aria-pressed={sidebarCollapsed}
-          >
-            <Icon name={sidebarCollapsed ? 'panel-left-open' : 'panel-left-close'} size={18} />
-          </button>
-          <VinaAppSwitcherButton />
-          <NavLink to="/" className="geo-brand">
-            <div className="geo-brand-mark">MG</div>
-            <div style={{ minWidth: 0 }}>
-              <div className="geo-brand-name">MiniGeo</div>
-              <div className="geo-brand-sub">Địa giới &amp; Logistics VN 2025</div>
-            </div>
-          </NavLink>
-        </div>
-        <div className="geo-top-context">
-          <span>{activeMod.label}</span>
-          <span style={{ opacity: 0.45 }}>/</span>
-          <strong>{activeItem?.label}</strong>
-        </div>
-        <div className="geo-top-right">
-          <button type="button" className="vc-tb-btn geo-cmd-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh (Ctrl+K)">
-            <Icon name="search" size={15} /><span className="geo-cmd-label">Tìm nhanh</span><span className="geo-kbd">Ctrl+K</span>
-          </button>
-          <VinaNotifBell />
-          <VinaLanguageSwitcher />
-          <span className="geo-top-user" title={`${session.tenant ? `[${session.tenant}] ` : ''}${session.name || session.email || 'Tài khoản'}`}>
-            {session.tenant ? `[${session.tenant}] ` : ''}{session.name || session.email || 'Tài khoản'}
-          </span>
-          <button type="button" className="vc-tb-btn geo-logout-btn" onClick={handleLogout} title="Đăng xuất">
-            <Icon name="logout" size={15} /><span className="geo-logout-label">Đăng xuất</span>
-          </button>
-        </div>
-      </header>
+      <VinaSkyTopbar
+        brandName="MiniGeo"
+        brandSub="VN 2025"
+        brandMark="MG"
+        onBrandClick={() => navigate('/')}
+        groups={skyGroups}
+        onNavigate={(item) => item?.to && navigate(item.to)}
+        showAppSwitcher={true}
+        rightSlot={
+          <>
+            <button type="button" className="vc-tb-btn geo-cmd-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh (Ctrl+K)">
+              <Icon name="search" size={15} /><span className="geo-cmd-label">Tìm nhanh</span><span className="geo-kbd">Ctrl+K</span>
+            </button>
+            <VinaNotifBell />
+            <VinaLanguageSwitcher />
+            <span className="geo-top-user" title={`${session.tenant ? `[${session.tenant}] ` : ''}${session.name || session.email || 'Tài khoản'}`}>
+              {session.tenant ? `[${session.tenant}] ` : ''}{session.name || session.email || 'Tài khoản'}
+            </span>
+            <button type="button" className="vc-tb-btn geo-logout-btn" onClick={handleLogout} title="Đăng xuất">
+              <Icon name="logout" size={15} /><span className="geo-logout-label">Đăng xuất</span>
+            </button>
+          </>
+        }
+      />
 
-      <div className="geo-body">
-        {mobileNavOpen && <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} />}
-        <aside className={`geo-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`} aria-label="Điều hướng MiniGeo">
-          <div className="geo-sidebar-head">
-            <span className="geo-sidebar-title">Nhóm chức năng</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <button type="button" className="geo-collapse-btn" onClick={() => setSidebarCollapsed(v => !v)} aria-label="Thu gọn menu">
-                <Icon name={sidebarCollapsed ? 'chevron-right' : 'chevron-left'} size={15} />
+      <main className="vsky-main">
+        <div className="geo-subbar">
+          <div className="breadcrumb"><span>MiniGeo</span><span>›</span><span>{activeMod.label}</span><span>›</span><strong>{activeItem?.label}</strong></div>
+          <div className="subbar-right">
+            {canExport && typeof exportConfig?.onExportExcel === 'function' && (
+              <button type="button" className="btn xs ghost" disabled={!!exportBusy} onClick={() => handleExport('xlsx')} title={`Xuất Excel (.xlsx) · ${exportConfig?.title || activeItem?.label}`}>
+                {exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}
               </button>
-              {mobileNavOpen && (
-                <button type="button" className="geo-collapse-btn" onClick={() => setMobileNavOpen(false)} aria-label="Đóng menu">
-                  <Icon name="x" size={15} />
-                </button>
-              )}
-            </div>
+            )}
+            {canExport && typeof exportConfig?.onExportPdf === 'function' && (
+              <button type="button" className="btn xs ghost" disabled={!!exportBusy} onClick={() => handleExport('pdf')} title={`In / Tải PDF · ${exportConfig?.title || activeItem?.label}`}>
+                {exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}
+              </button>
+            )}
+            <div className="topbar-pill"><span className="muted">Chuẩn:</span><b>2 cấp (Tỉnh → Phường/Xã)</b></div>
+            {seedInfo && seedInfo.seedState !== 'ok' && seedInfo.seedState !== 'unknown' && (
+              <div className="topbar-pill"><span className="muted">Seed:</span><b>{seedInfo.seedState}</b></div>
+            )}
+            <select
+              aria-label="Vai trò phiên làm việc"
+              value={geoRole}
+              onChange={e => syncWorkspaceRole(e.target.value)}
+              style={{ width: 'auto', padding: '4px 8px', fontSize: 12, fontWeight: 600 }}
+            >
+              <option value="Điều phối Logistics">Vai trò: Điều phối Logistics</option>
+              <option value="CSKH">Vai trò: CSKH</option>
+              <option value="Admin">Vai trò: Admin</option>
+            </select>
+            <button type="button" className="btn xs ghost" onClick={() => { setConsentMsg(''); setConsentOpen(true) }}>NĐ 13/2023</button>
+            <a href="/swagger" target="_blank" rel="noreferrer" className="btn xs ghost">Swagger</a>
           </div>
-          <div className="geo-sidebar-search">
-            <input value={navFilter} onChange={e => setNavFilter(e.target.value)} placeholder="Lọc nhanh menu..." aria-label="Lọc nhanh menu..." />
-          </div>
-          <nav className="geo-subnav">
-            {groupedSubs.map(g => {
-              const isOpen = Boolean(navFilter.trim()) || Boolean(openGroups[g.group])
-              return (
-                <div key={g.group} className="geo-nav-section">
-                  <button
-                    type="button"
-                    className={`geo-nav-group-btn${isOpen ? ' is-open' : ''}`}
-                    aria-expanded={isOpen}
-                    onClick={() => toggleGroup(g.group)}
-                  >
-                    <span className="geo-nav-group-label">{g.group}</span>
-                    <span className="geo-nav-chev" aria-hidden="true">
-                      <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={15} />
-                    </span>
-                  </button>
-                  {isOpen && (
-                    <div className="geo-nav-items">
-                      {g.items.map(it => {
-                        const isItemActive = matchItem(it, loc.pathname, loc.search)
-                        return (
-                          <NavLink key={it.to} to={it.to} end={it.end} onClick={() => setMobileNavOpen(false)} className={`geo-sublink ${isItemActive ? 'active' : ''}`}>
-                            <Icon name={it.icon} size={15} /><span className="geo-sublink-text">{it.label}</span>
-                            {it.tag && <span className="geo-sub-badge">{it.tag}</span>}
-                          </NavLink>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </nav>
-          <div className="geo-sidebar-foot">
-            <span>MiniGeo Pro</span><span className="mono" style={{ fontSize: 10.5, color: 'var(--brand)' }}>VN 2025</span>
-          </div>
-        </aside>
-
-        <div className="geo-main">
-          <div className="geo-subbar">
-            <div className="breadcrumb"><span>MiniGeo</span><span>›</span><span>{activeMod.label}</span><span>›</span><strong>{activeItem?.label}</strong></div>
-            <div className="subbar-right">
-              {canExport && typeof exportConfig?.onExportExcel === 'function' && (
-                <button type="button" className="btn xs ghost" disabled={!!exportBusy} onClick={() => handleExport('xlsx')} title={`Xuất Excel (.xlsx) · ${exportConfig?.title || activeItem?.label}`}>
-                  {exportBusy === 'xlsx' ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}
-                </button>
-              )}
-              {canExport && typeof exportConfig?.onExportPdf === 'function' && (
-                <button type="button" className="btn xs ghost" disabled={!!exportBusy} onClick={() => handleExport('pdf')} title={`In / Tải PDF · ${exportConfig?.title || activeItem?.label}`}>
-                  {exportBusy === 'pdf' ? 'Đang tạo...' : 'In / Tải PDF'}
-                </button>
-              )}
-              <div className="topbar-pill"><span className="muted">Chuẩn:</span><b>2 cấp (Tỉnh → Phường/Xã)</b></div>
-              {seedInfo && seedInfo.seedState !== 'ok' && seedInfo.seedState !== 'unknown' && (
-                <div className="topbar-pill"><span className="muted">Seed:</span><b>{seedInfo.seedState}</b></div>
-              )}
-              <select
-                aria-label="Vai trò phiên làm việc"
-                value={geoRole}
-                onChange={e => syncWorkspaceRole(e.target.value)}
-                style={{ width: 'auto', padding: '4px 8px', fontSize: 12, fontWeight: 600 }}
-              >
-                <option value="Điều phối Logistics">Vai trò: Điều phối Logistics</option>
-                <option value="CSKH">Vai trò: CSKH</option>
-                <option value="Admin">Vai trò: Admin</option>
-              </select>
-              <button type="button" className="btn xs ghost" onClick={() => { setConsentMsg(''); setConsentOpen(true) }}>NĐ 13/2023</button>
-              <a href="/swagger" target="_blank" rel="noreferrer" className="btn xs ghost">Swagger</a>
-            </div>
-          </div>
-          <main className="content-body"><Outlet /></main>
         </div>
-      </div>
+        <div className="content-body"><Outlet /></div>
+      </main>
 
       {consentOpen && (
         <div
