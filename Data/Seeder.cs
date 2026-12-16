@@ -866,15 +866,17 @@ public static class Seeder
         await AddSqliteColumnIfMissing(db, "LeadTimeMatrices", "IsActive", "INTEGER NOT NULL DEFAULT 1");
     }
 
-    private static bool IsSafeIdent(string s) => !string.IsNullOrEmpty(s) && s.All(c => char.IsLetterOrDigit(c) || c == '_');
+    private static bool IsSafeIdent(string s) => !string.IsNullOrEmpty(s) && System.Text.RegularExpressions.Regex.IsMatch(s, "^[A-Za-z0-9_]+$");
 
     private static async Task AddSqliteColumnIfMissing(AppDbContext db, string table, string col, string def)
     {
         if (!IsSafeIdent(table) || !IsSafeIdent(col)) throw new ArgumentException("Invalid SQLite identifier.");
+        if (string.IsNullOrWhiteSpace(def) || def.Contains(';') || def.Contains("--") || def.Contains("/*"))
+            throw new ArgumentException("Invalid SQLite column definition.");
         var conn = db.Database.GetDbConnection();
         if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"PRAGMA table_info(\"{table}\");";
+        cmd.CommandText = string.Concat("PRAGMA table_info(\"", table, "\");");
         var exists = false;
         using (var reader = await cmd.ExecuteReaderAsync())
         {
@@ -889,8 +891,9 @@ public static class Seeder
         }
         if (!exists)
         {
+            var alterSql = string.Concat("ALTER TABLE \"", table, "\" ADD COLUMN \"", col, "\" ", def, ";");
 #pragma warning disable EF1002
-            await db.Database.ExecuteSqlRawAsync($"ALTER TABLE \"{table}\" ADD COLUMN \"{col}\" {def};");
+            await db.Database.ExecuteSqlRawAsync(alterSql);
 #pragma warning restore EF1002
         }
     }
