@@ -193,7 +193,11 @@ export function Dashboard() {
       role: 'Vận hành',
       count: `${d.oldMapped} ánh xạ`,
       status: 'ok',
-      to: '/convert?tab=exceptions'
+      to: '/convert?tab=exceptions',
+      passLabel: 'Khớp 34 tỉnh → Mạng lưới ĐL',
+      passRoute: '/dealer-locator',
+      failLabel: 'Ngoại lệ → Xử lý chuyển đổi',
+      failRoute: '/convert?tab=exceptions'
     },
     {
       id: 'b3', stepNo: 3, phase: 'process',
@@ -224,7 +228,11 @@ export function Dashboard() {
       countLabel: 'tắc biên',
       pendingCount: congestedGates,
       status: congestedGates > 0 ? 'warn' : 'ok',
-      to: '/border-gates?tab=reroute'
+      to: '/border-gates?tab=reroute',
+      passLabel: 'Thông tuyến → Biểu cước ODA',
+      passRoute: '/freight-zones',
+      failLabel: 'Tắc biên → Báo giá Đổi tuyến',
+      failRoute: '/estimator'
     },
     {
       id: 'b6', stepNo: 6, phase: 'finance',
@@ -253,7 +261,10 @@ export function Dashboard() {
         subtitle="Lọc theo vai trò phụ trách hoặc nhấp vào từng bước để mở ngay màn hình chuẩn hóa, tắc biên, biểu cước hay Heatmap 34×34."
         steps={workflowSteps}
         activeStepId="b1"
-        onSelectStep={(step) => step?.to && navigate(step.to)}
+        onSelectStep={(step) => {
+          const target = step?.route || step?.to
+          if (target) navigate(target)
+        }}
       />
 
       <div className="toolbar">
