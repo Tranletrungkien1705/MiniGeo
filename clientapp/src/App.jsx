@@ -239,10 +239,11 @@ function ShellLayout() {
   }, [])
 
   useEffect(() => {
+    if (!session.authenticated) return
     api.seedStatus()
       .then(r => setSeedInfo(r.data))
       .catch(() => setSeedInfo({ seedState: 'unknown' }))
-  }, [])
+  }, [session.authenticated])
 
   const handleExport = async (kind) => {
     if (exportBusy) return
