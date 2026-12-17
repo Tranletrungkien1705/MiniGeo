@@ -715,6 +715,7 @@ export function DealerLocatorPage() {
             <div><label>Thương hiệu</label><input value={dealerModal.form.brand} onChange={e => setDealerModal({ ...dealerModal, form: { ...dealerModal.form, brand: e.target.value } })} /></div>
             <div><label>Tỉnh/TP</label>
               <select value={dealerModal.form.provinceCode} onChange={e => setDealerModal({ ...dealerModal, form: { ...dealerModal.form, provinceCode: e.target.value } })}>
+                {provinces.length === 0 && <option value="">— Đang tải danh sách Tỉnh/TP —</option>}
                 {provinces.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}
               </select>
             </div>

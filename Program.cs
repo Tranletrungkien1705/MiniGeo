@@ -105,9 +105,21 @@ var gatePolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuild
     })
     .Build();
 
+var apiWritePolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+    .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+    .RequireAssertion(ctx =>
+    {
+        var http = ResolveHttp(ctx.Resource);
+        if (ctx.User.Identity?.IsAuthenticated == true) return true;
+        return http != null && HasValidApiKey(http);
+    })
+    .Build();
+
 builder.Services.AddAuthorization(o =>
 {
     o.FallbackPolicy = gatePolicy;
+    o.AddPolicy("ApiAccess", gatePolicy);
+    o.AddPolicy("ApiMutation", apiWritePolicy);
 });
 
 // Whitelist host cá»¥ thá»ƒ (CORS_ALLOWED_HOSTS, phĂ¢n tĂ¡ch báº±ng dáº¥u pháº©y) â€” khĂ´ng cho phĂ©p wildcard *.onrender.com.
@@ -198,14 +210,14 @@ app.UseAuthorization();
 const string FaviconSvg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='#0369a1'/><text x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-size='14' font-weight='bold'>MG</text></svg>";
 app.MapGet("/favicon.ico", () => Results.Bytes(Encoding.UTF8.GetBytes(FaviconSvg), "image/svg+xml"));
 
-app.MapGet("/healthz", () => "ok");
+app.MapGet("/healthz", () => "ok").AllowAnonymous();
 app.MapGet("/api/seed-status", () => Results.Ok(new
 {
     app = "minigeo",
     provider = isPostgres ? "postgres" : "sqlite",
     seedState,
     seedError
-}));
+})).AllowAnonymous();
 
 // API tham chiáº¿u cĂ´ng khai (dá»¯ liá»‡u hĂ nh chĂ­nh dĂ¹ng chung cho cáº£ fleet).
 app.MapGet("/api/provinces", async (string? region, IGeoService svc) =>
@@ -251,7 +263,7 @@ app.MapPost("/api/v1/auth/workspace-session", (
         Expires = DateTimeOffset.UtcNow.AddHours(12)
     });
     return Results.Ok(new { ok = true, userId, fullName, role, roles = GeoLocatorCopilotPlatformExtensions.MapRole(role) });
-});
+}).AllowAnonymous();
 
 app.MapVinaSsoAuthEndpoints(o =>
 {

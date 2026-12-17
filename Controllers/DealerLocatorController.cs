@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniGeo.Services;
 
 namespace MiniGeo.Controllers;
 
 [ApiController]
+[Authorize(Policy = "ApiAccess")]
 [Route("api/v1/dealer-locator")]
 [Produces("application/json")]
 public sealed class DealerLocatorController(IDealerLocatorService svc, ICache cache) : ControllerBase
@@ -50,6 +52,7 @@ public sealed class DealerLocatorController(IDealerLocatorService svc, ICache ca
     }
 
     [HttpPost("dealers")]
+    [Authorize(Policy = "ApiMutation")]
     public async Task<IActionResult> CreateDealer([FromBody] DealerUpsertDto dto)
     {
         var (ok, err, dealer) = await svc.CreateDealerAsync(dto);
@@ -59,6 +62,7 @@ public sealed class DealerLocatorController(IDealerLocatorService svc, ICache ca
     }
 
     [HttpPut("dealers/{id:int}")]
+    [Authorize(Policy = "ApiMutation")]
     public async Task<IActionResult> UpdateDealer(int id, [FromBody] DealerUpsertDto dto)
     {
         var (ok, err, dealer) = await svc.UpdateDealerAsync(id, dto);
@@ -68,6 +72,7 @@ public sealed class DealerLocatorController(IDealerLocatorService svc, ICache ca
     }
 
     [HttpDelete("dealers/{id:int}")]
+    [Authorize(Policy = "ApiMutation")]
     public async Task<IActionResult> DeleteDealer(int id)
     {
         var (ok, err) = await svc.DeleteDealerAsync(id);
@@ -84,6 +89,7 @@ public sealed class DealerLocatorController(IDealerLocatorService svc, ICache ca
     }
 
     [HttpPost("inquiries")]
+    [Authorize(Policy = "ApiMutation")]
     public async Task<IActionResult> CreateInquiry([FromBody] DealerInquiryCreateDto dto)
     {
         var (ok, err, inquiry) = await svc.CreateInquiryAsync(dto);

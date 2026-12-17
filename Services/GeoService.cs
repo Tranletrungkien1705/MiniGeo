@@ -83,7 +83,7 @@ public class GeoService(AppDbContext db) : IGeoService
         if (!string.IsNullOrWhiteSpace(kind))
             query = query.Where(w => w.Kind == kind.Trim());
 
-        var rows = await query.OrderBy(w => w.Province!.Code).ThenBy(w => w.Name).ToListAsync();
+        var rows = await query.AsNoTracking().OrderBy(w => w.Province!.Code).ThenBy(w => w.Name).ToListAsync();
         if (!string.IsNullOrWhiteSpace(q))
         {
             var fq = FoldVietnamese(q);

@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniGeo.Services;
 
 namespace MiniGeo.Controllers;
 
 [ApiController]
+[Authorize(Policy = "ApiAccess")]
 [Route("api/v1/export")]
 public class ExportController(IGeoExportService exportSvc, ILogisticsService logistics) : ControllerBase
 {
@@ -93,6 +95,7 @@ public class ExportController(IGeoExportService exportSvc, ILogisticsService log
     }
 
     [HttpPost("table.xlsx")]
+    [Authorize(Policy = "ApiMutation")]
     public IActionResult ExportTableExcel([FromBody] GeoExportTableRequest req)
     {
         if (req.Columns is null || req.Columns.Count == 0)
@@ -102,6 +105,7 @@ public class ExportController(IGeoExportService exportSvc, ILogisticsService log
     }
 
     [HttpPost("table.pdf")]
+    [Authorize(Policy = "ApiMutation")]
     public IActionResult ExportTablePdf([FromBody] GeoExportTableRequest req)
     {
         if (req.Columns is null || req.Columns.Count == 0)

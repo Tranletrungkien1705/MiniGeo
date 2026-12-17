@@ -8,6 +8,7 @@ using Xunit;
 
 namespace MiniGeo.Tests;
 
+[Collection("MiniGeoWebHost")]
 public class Vn34ProvinceTests
 {
     [Fact]

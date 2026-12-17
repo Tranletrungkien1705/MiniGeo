@@ -37,6 +37,7 @@ public sealed class GeoExportService(AppDbContext db) : IGeoExportService
             provQuery = provQuery.Where(p => p.Region == region);
 
         var provinces = await provQuery
+            .AsNoTracking()
             .OrderBy(p => p.Region)
             .ThenBy(p => p.Kind == "Tỉnh")
             .ThenBy(p => p.Name)
@@ -131,6 +132,7 @@ public sealed class GeoExportService(AppDbContext db) : IGeoExportService
             provQuery = provQuery.Where(p => p.Region == region);
 
         var provinces = await provQuery
+            .AsNoTracking()
             .OrderBy(p => p.Region)
             .ThenBy(p => p.Kind == "Tỉnh")
             .ThenBy(p => p.Name)

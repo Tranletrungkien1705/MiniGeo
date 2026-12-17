@@ -273,7 +273,7 @@ export function BorderGatesPage() {
           <div style={{ gridColumn: '1 / -1' }}><label>Tên Cửa khẩu / Cảng / Hub *</label><input required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
           <div><label>Loại hình</label><select value={form.gateType} onChange={e => setForm({ ...form, gateType: e.target.value })}>{GATE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}</select></div>
           <div><label>Quốc gia</label><input value={form.borderCountry} onChange={e => setForm({ ...form, borderCountry: e.target.value })} placeholder="CN / LA / KH / VN" /></div>
-          <div><label>Tỉnh/TP trực thuộc</label><select value={form.provinceCode} onChange={e => setForm({ ...form, provinceCode: e.target.value })}>{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
+          <div><label>Tỉnh/TP trực thuộc</label><select value={form.provinceCode} onChange={e => setForm({ ...form, provinceCode: e.target.value })}>{provs.length === 0 && <option value="">— Đang tải Tỉnh/TP —</option>}{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
           <div><label>Trạng thái vận hành</label><select value={form.operationalState} onChange={e => setForm({ ...form, operationalState: e.target.value })}>{GATE_STATES.map(s => <option key={s} value={s}>{s}</option>)}</select></div>
           <div><label>Thông quan TB (giờ)</label><input type="number" step="0.5" min="0" value={form.avgClearanceHours} onChange={e => setForm({ ...form, avgClearanceHours: e.target.value })} /></div>
           <div><label>Trễ tắc biên (giờ)</label><input type="number" step="0.5" min="0" value={form.congestionDelayHours} onChange={e => setForm({ ...form, congestionDelayHours: e.target.value })} /></div>
@@ -735,8 +735,8 @@ export function LeadTimesPage() {
       <Modal open={modalOpen} onClose={() => setModalOpen(false)}
         title={editingId ? `Sửa Tuyến Lead-Time #${editingId}` : 'Thêm Tuyến Lead-Time mới'}>
         <form onSubmit={saveForm} className="form-grid">
-          <div><label>Tỉnh đi</label><select value={form.originProvinceCode} onChange={e => setForm({ ...form, originProvinceCode: e.target.value })}>{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
-          <div><label>Tỉnh đến</label><select value={form.destProvinceCode} onChange={e => setForm({ ...form, destProvinceCode: e.target.value })}>{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
+          <div><label>Tỉnh đi</label><select value={form.originProvinceCode} onChange={e => setForm({ ...form, originProvinceCode: e.target.value })}>{provs.length === 0 && <option value="">— Đang tải Tỉnh/TP —</option>}{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
+          <div><label>Tỉnh đến</label><select value={form.destProvinceCode} onChange={e => setForm({ ...form, destProvinceCode: e.target.value })}>{provs.length === 0 && <option value="">— Đang tải Tỉnh/TP —</option>}{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
           <div><label>Gói dịch vụ</label><select value={form.serviceLevel} onChange={e => setForm({ ...form, serviceLevel: e.target.value })}>{SERVICE_LEVELS.map(s => <option key={s} value={s}>{s}</option>)}</select></div>
           <div><label>Qua Cửa khẩu / Cảng</label>
             <select value={form.borderGateCode} onChange={e => setForm({ ...form, borderGateCode: e.target.value })}>
@@ -869,6 +869,7 @@ export function EstimatorPage() {
           <div>
             <label>Tỉnh xuất phát</label>
             <select value={form.originProvinceCode} onChange={e => setForm({ ...form, originProvinceCode: e.target.value })}>
+              {provs.length === 0 && <option value="">— Đang tải Tỉnh/TP —</option>}
               {provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}
             </select>
           </div>
@@ -882,6 +883,7 @@ export function EstimatorPage() {
           <div>
             <label>Tỉnh đích</label>
             <select value={form.destProvinceCode} onChange={e => setForm({ ...form, destProvinceCode: e.target.value, destWardCode: '' })}>
+              {provs.length === 0 && <option value="">— Đang tải Tỉnh/TP —</option>}
               {provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}
             </select>
           </div>

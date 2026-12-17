@@ -394,6 +394,7 @@ export function Convert() {
               <div>
                 <label>Chọn Tỉnh / TP mới 2025 (34 đơn vị)</label>
                 <select value={selectedNewCode} onChange={e => { setSelectedNewCode(e.target.value); loadNewDetail(e.target.value) }}>
+                  {provs.length === 0 && <option value="">— Đang tải Tỉnh/TP —</option>}
                   {provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name} ({p.region})</option>)}
                 </select>
               </div>
@@ -512,6 +513,7 @@ export function Convert() {
                     <td className="muted">{ex.reason}</td>
                     <td>
                       <select value={ex.targetCode} onChange={e => setExceptions(prev => prev.map(it => it.id === ex.id ? { ...it, targetCode: e.target.value } : it))}>
+                        {provs.length === 0 && <option value="">— Đang tải Tỉnh/TP —</option>}
                         {provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}
                       </select>
                     </td>
@@ -584,8 +586,8 @@ export function Distance() {
       {err && <Flash msg={{ ok: false, text: err }} onDismiss={() => setErr(null)} />}
       <div className="card">
         <div className="form-grid" style={{ alignItems: 'end' }}>
-          <div><label>Từ Tỉnh / Thành phố</label><select value={from} onChange={e => setFrom(e.target.value)}>{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
-          <div><label>Đến Tỉnh / Thành phố</label><select value={to} onChange={e => setTo(e.target.value)}>{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
+          <div><label>Từ Tỉnh / Thành phố</label><select value={from} onChange={e => setFrom(e.target.value)}>{provs.length === 0 && <option value="">— Đang tải Tỉnh/TP —</option>}{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
+          <div><label>Đến Tỉnh / Thành phố</label><select value={to} onChange={e => setTo(e.target.value)}>{provs.length === 0 && <option value="">— Đang tải Tỉnh/TP —</option>}{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
           <div><button type="button" className="btn" style={{ width: '100%' }} onClick={calc}>Tính khoảng cách</button></div>
         </div>
       </div>

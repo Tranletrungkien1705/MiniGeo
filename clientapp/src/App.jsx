@@ -165,7 +165,7 @@ function ShellLayout() {
 
   useEffect(() => {
     if (session.authenticated) {
-      try { sessionStorage.removeItem('vc_sso_retried') } catch {}
+      try { sessionStorage.removeItem('vc_sso_retried') } catch (err) { console.warn('[MiniGeo SSO] sessionStorage unavailable:', err) }
       return
     }
     if (!session.checked) return
@@ -176,12 +176,12 @@ function ShellLayout() {
     try {
       if (sessionStorage.getItem('vc_sso_retried') !== '1') {
         const t = setTimeout(() => {
-          try { sessionStorage.setItem('vc_sso_retried', '1') } catch {}
+          try { sessionStorage.setItem('vc_sso_retried', '1') } catch (err) { console.warn('[MiniGeo SSO] sessionStorage set failed:', err) }
           startSsoLogin()
         }, 1200)
         return () => clearTimeout(t)
       }
-    } catch {}
+    } catch (err) { console.warn('[MiniGeo SSO] retry guard skipped:', err) }
   }, [session.checked, session.authenticated, ssoError, startSsoLogin])
 
   const handleLogout = async () => {
@@ -197,12 +197,17 @@ function ShellLayout() {
 
   const syncWorkspaceRole = async (nextRole) => {
     setGeoRole(nextRole)
-    await fetch('/api/v1/auth/workspace-session', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'same-origin',
-      body: JSON.stringify({ role: nextRole, fullName: consentName, email: consentEmail })
-    }).catch(() => {})
+    try {
+      const res = await fetch('/api/v1/auth/workspace-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ role: nextRole, fullName: consentName, email: consentEmail })
+      })
+      if (!res.ok) console.warn('[MiniGeo workspace-session] HTTP', res.status)
+    } catch (err) {
+      console.warn('[MiniGeo workspace-session]', err)
+    }
   }
 
   useEffect(() => { syncWorkspaceRole(geoRole) }, [])

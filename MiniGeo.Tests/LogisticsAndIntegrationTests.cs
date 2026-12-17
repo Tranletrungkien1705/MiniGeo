@@ -13,6 +13,7 @@ using Xunit;
 
 namespace MiniGeo.Tests;
 
+[Collection("MiniGeoWebHost")]
 public class LogisticsAndIntegrationTests
 {
     private static async Task<(AppDbContext db, IGeoService geo, ILogisticsService logistics, IGeoExportService export, SqliteConnection conn)> NewServicesAsync()
