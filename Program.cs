@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MiniGeo.Data;
+using MiniGeo.Endpoints;
 using MiniGeo.Services;
 using Serilog;
 using VinaCore.Core;
@@ -129,6 +130,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
 
 builder.Services.AddFleetObs();
 builder.Services.AddMiniGeoVinaPlatform(conn);
+builder.Services.AddVn34ProvinceModule(conn);
 builder.Services.AddControllers(o => o.Filters.Add(new Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter(gatePolicy)));
 
 var app = builder.Build();
@@ -257,6 +259,7 @@ app.MapVinaSsoAuthEndpoints(o =>
     o.LegacyPasswordClientSecret = ssoClientSecret;
 });
 app.MapControllers();
+app.MapVn34ProvinceEndpoints();
 app.UseVinaCorePlatform();
 app.MapFallbackToFile("index.html");
 app.Run();

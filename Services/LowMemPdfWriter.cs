@@ -117,9 +117,10 @@ public sealed class LowMemPdfWriter : IDisposable
             {
                 GlobalFontSettings.FontResolver = new SystemTrueTypeFontResolver();
             }
-            catch (InvalidOperationException)
+            catch (InvalidOperationException ex)
             {
                 // FontResolver already settled in process
+                Serilog.Log.Debug(ex, "LowMemPdfWriter: FontResolver đã được khóa trước đó, giữ nguyên cấu hình hiện hành.");
             }
             _fontResolverInitialized = true;
         }

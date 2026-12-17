@@ -64,7 +64,7 @@ public class GeoService(AppDbContext db) : IGeoService
 
     public Task<List<Province>> ProvincesAsync(string? region)
     {
-        var q = db.Provinces.Include(p => p.Wards).AsQueryable();
+        var q = db.Provinces.AsNoTracking().Include(p => p.Wards).AsQueryable();
         if (!string.IsNullOrWhiteSpace(region)) q = q.Where(p => p.Region == region);
         return q.OrderBy(p => p.Kind == "Tỉnh").ThenBy(p => p.Name).ToListAsync();
     }
@@ -115,11 +115,11 @@ public class GeoService(AppDbContext db) : IGeoService
         if (q.Length < 1) return new();
         var pat = $"%{q}%";
         var hits = new List<SearchHit>();
-        foreach (var p in await db.Provinces.Where(p => EF.Functions.Like(p.Name, pat) || EF.Functions.Like(p.Code, pat)).Take(12).ToListAsync())
+        foreach (var p in await db.Provinces.AsNoTracking().Where(p => EF.Functions.Like(p.Name, pat) || EF.Functions.Like(p.Code, pat)).Take(12).ToListAsync())
             hits.Add(new SearchHit("Tỉnh/TP", p.Name, $"{p.Kind} · Vùng {p.Region}", p.Code));
-        foreach (var w in await db.Wards.Include(x => x.Province).Where(w => EF.Functions.Like(w.Name, pat) || (w.OldDistrict != null && EF.Functions.Like(w.OldDistrict, pat))).Take(12).ToListAsync())
+        foreach (var w in await db.Wards.AsNoTracking().Include(x => x.Province).Where(w => EF.Functions.Like(w.Name, pat) || (w.OldDistrict != null && EF.Functions.Like(w.OldDistrict, pat))).Take(12).ToListAsync())
             hits.Add(new SearchHit("Phường/Xã", w.Name, $"{w.Kind} · {w.Province?.Name}" + (w.OldDistrict != null ? $" (trước: {w.OldDistrict})" : ""), w.Province?.Code));
-        foreach (var o in await db.OldProvinces.Include(x => x.NewProvince).Where(o => EF.Functions.Like(o.OldName, pat) || EF.Functions.Like(o.OldCode, pat)).Take(12).ToListAsync())
+        foreach (var o in await db.OldProvinces.AsNoTracking().Include(x => x.NewProvince).Where(o => EF.Functions.Like(o.OldName, pat) || EF.Functions.Like(o.OldCode, pat)).Take(12).ToListAsync())
             if (!string.Equals(o.OldName, o.NewProvince?.Name, StringComparison.OrdinalIgnoreCase))
                 hits.Add(new SearchHit("Tỉnh cũ", $"{o.OldName} ({o.OldCode})", $"→ nay thuộc {o.NewProvince?.Name}", o.NewProvince?.Code));
         return hits;
@@ -133,7 +133,7 @@ public class GeoService(AppDbContext db) : IGeoService
         var norm = StripPrefix(oldProvince);
         var fold = FoldVietnamese(norm);
 
-        var allOlds = await db.OldProvinces.Include(x => x.NewProvince).ToListAsync();
+        var allOlds = await db.OldProvinces.AsNoTracking().Include(x => x.NewProvince).ToListAsync();
         var o = allOlds.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x.OldCode) && string.Equals(x.OldCode, norm, StringComparison.OrdinalIgnoreCase))
              ?? allOlds.FirstOrDefault(x => string.Equals(x.OldName, norm, StringComparison.OrdinalIgnoreCase))
              ?? allOlds.FirstOrDefault(x => FoldVietnamese(x.OldName) == fold)
@@ -215,7 +215,7 @@ public class GeoService(AppDbContext db) : IGeoService
 
     public async Task<GeoDash> DashboardAsync()
     {
-        var all = await db.Provinces.ToListAsync();
+        var all = await db.Provinces.AsNoTracking().ToListAsync();
         return new GeoDash(
             all.Count,
             all.Count(p => p.Kind.Contains("Thành phố")),
@@ -226,7 +226,7 @@ public class GeoService(AppDbContext db) : IGeoService
 
     public async Task<object> HierarchyAsync()
     {
-        var provinces = await db.Provinces.Include(p => p.Wards).Include(p => p.OldUnits)
+        var provinces = await db.Provinces.AsNoTracking().Include(p => p.Wards).Include(p => p.OldUnits)
             .OrderBy(p => p.Region).ThenBy(p => p.Kind == "Tỉnh").ThenBy(p => p.Name).ToListAsync();
 
         var regions = new[] { "Bắc", "Trung", "Nam" }.Select(reg => new

@@ -6,6 +6,7 @@ import { Dashboard, Hierarchy, Provinces, WardsDirectory } from './pages/Directo
 import { Convert, Distance, Search } from './pages/ResolverPages'
 import { BorderGatesPage, EstimatorPage, FreightZonesPage, LeadTimesPage } from './pages/LogisticsPages'
 import { DealerLocatorPage } from './pages/DealerLocatorPage'
+import { Vn34ProvinceStudioPage } from './pages/Vn34ProvinceStudioPage'
 import './vinacore-ui/styles/vinacore-responsive.css'
 import {
   VinaCopilotDrawer,
@@ -28,6 +29,12 @@ const MODULES = [
     items: [
       { to: '/', label: 'Tổng quan & Quy trình 7 bước', tag: 'Chỉ số', icon: 'dashboard', end: true, group: 'Nhóm 4 · Báo cáo thời gian giao hàng' },
       { to: '/lead-times?tab=heatmap', label: 'B7 · Bản đồ nhiệt thời gian giao & Lưu bãi', tag: '34×34', icon: 'truck', group: 'Nhóm 4 · Báo cáo thời gian giao hàng' }
+    ]
+  },
+  {
+    id: 'vn34', label: 'Sáp nhập 34 Tỉnh 2025', icon: 'switch',
+    items: [
+      { to: '/vn34-merger', label: 'Sáp nhập 34 Tỉnh 2025', tag: '34 Tỉnh', icon: 'switch', group: 'Nhóm 1 · Địa giới & Chuẩn hóa địa chỉ' }
     ]
   },
   {
@@ -62,11 +69,12 @@ const SIDEBAR_TIERS = [
   ...MODULES[1].items,
   ...MODULES[2].items,
   ...MODULES[3].items,
+  ...MODULES[4].items,
   ...MODULES[0].items
 ]
 
 // Only tabular / report screens may render the page-level export bar.
-const EXPORT_ROUTES = ['/provinces', '/wards', '/hierarchy', '/border-gates', '/freight-zones', '/lead-times', '/dealer-locator']
+const EXPORT_ROUTES = ['/provinces', '/wards', '/hierarchy', '/vn34-merger', '/border-gates', '/freight-zones', '/lead-times', '/dealer-locator']
 
 function readSsoError() {
   try {
@@ -430,6 +438,7 @@ export default function App() {
           <Route path="hierarchy" element={<Hierarchy />} />
           <Route path="search" element={<Search />} />
           <Route path="convert" element={<Convert />} />
+          <Route path="vn34-merger" element={<Vn34ProvinceStudioPage />} />
           <Route path="border-gates" element={<BorderGatesPage />} />
           <Route path="freight-zones" element={<FreightZonesPage />} />
           <Route path="lead-times" element={<LeadTimesPage />} />

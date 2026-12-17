@@ -96,10 +96,7 @@ public static partial class GeoLocatorCopilotPlatformExtensions
                         IpAddress: http.Connection.RemoteIpAddress?.ToString());
                 }
             }
-            catch
-            {
-                // Ignore invalid cookie
-            }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("[VinaCore] Suppressed error: {0}", ex.Message); }
         }
 
         return new CopilotActorContext(

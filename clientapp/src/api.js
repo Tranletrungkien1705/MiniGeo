@@ -81,6 +81,13 @@ export const api = {
   dealerInquiries: (params) => req(`/dealer-locator/inquiries${qs(params)}`),
   createDealerInquiry: (body) => req('/dealer-locator/inquiries', { method: 'POST', body }),
 
+  // VN 2025 · 34 Provinces Merger & 63<->34 Dual-Mapping Studio (Shared 40-App API)
+  vn2025Provinces34: (params) => req(`/geo/vn2025/provinces34${qs(params)}`),
+  vn2025Mappings: (params) => req(`/geo/vn2025/mappings${qs(params)}`),
+  vn2025ConvertAddress: (body) => req('/geo/vn2025/convert-address', { method: 'POST', body }),
+  vn2025BatchMigrate: (body) => req('/geo/vn2025/batch-migrate', { method: 'POST', body }),
+  vn2025MigrationJobs: (limit = 25) => req(`/geo/vn2025/migration-jobs${qs({ limit })}`),
+
   // Exports
   exportExcelUrl: (region) => `${base}/export/geo.xlsx${qs({ region })}`,
   exportPdfUrl: (region) => `${base}/export/geo.pdf${qs({ region })}`,
