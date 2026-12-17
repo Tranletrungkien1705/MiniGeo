@@ -151,7 +151,7 @@ public class GeoService(AppDbContext db) : IGeoService
     public async Task<List<object>> ResolveOldToNewListAsync(string? q)
     {
         var fq = FoldVietnamese(StripPrefix(q));
-        var olds = await db.OldProvinces.AsNoTracking()
+        var olds = await db.OldProvinces.AsNoTrackingWithIdentityResolution()
             .Include(o => o.NewProvince)!.ThenInclude(p => p!.Wards)
             .Include(o => o.NewProvince)!.ThenInclude(p => p!.OldUnits)
             .OrderBy(o => o.OldCode).ThenBy(o => o.OldName)
