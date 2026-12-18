@@ -178,7 +178,7 @@ export function Convert() {
   const [exceptions, setExceptions] = useState([
     { id: 1, rawAddress: 'KCN VSIP 1, Thuận An, Bình Dương (cũ)', reason: 'Trùng tên huyện sáp nhập 2025', targetCode: '79', status: 'Pending' },
     { id: 2, rawAddress: 'Phường Tam Kỳ, TP Tam Kỳ, Quảng Nam', reason: 'Chưa gắn mã CQT mới', targetCode: '48', status: 'Pending' },
-    { id: 3, rawAddress: 'Ấp Bãi Thơm, Phú Quốc, Kiên Giang', reason: 'Vùng hải đảo ODA — cần xác nhận Zone', targetCode: '91', status: 'Pending' },
+    { id: 3, rawAddress: 'Ấp Bãi Thơm, Phú Quốc, Kiên Giang', reason: 'Vùng hải đảo ODA — cần xác nhận Zone', targetCode: '89', status: 'Pending' },
     { id: 4, rawAddress: 'Xã Đồng Đăng, Cao Lộc, Lạng Sơn', reason: 'Địa bàn cửa khẩu quốc tế', targetCode: '20', status: 'Pending' }
   ])
   const [err, setErr] = useState(null)

@@ -75,7 +75,7 @@ public sealed class DealerLocatorService(AppDbContext db) : IDealerLocatorServic
         return Math.Round(EarthRadiusKm * c, 2);
     }
 
-    private static bool MatchesProvince(DealerLocation d, string? province)
+    internal static bool MatchesProvince(DealerLocation d, string? province)
     {
         if (string.IsNullOrWhiteSpace(province)) return true;
         var p = province.Trim();
@@ -197,15 +197,19 @@ public sealed class DealerLocatorService(AppDbContext db) : IDealerLocatorServic
         if (await db.DealerLocations.AnyAsync(d => d.Code == code))
             return (false, $"Mã đại lý {code} đã tồn tại.", null);
 
-        var prov = await db.Provinces.AsNoTracking().FirstOrDefaultAsync(p => p.Code == dto.ProvinceCode.Trim());
+        var provinceCode = dto.ProvinceCode?.Trim();
+        if (string.IsNullOrWhiteSpace(provinceCode))
+            return (false, "Cần mã Tỉnh/TP (ProvinceCode).", null);
+
+        var prov = await db.Provinces.AsNoTracking().FirstOrDefaultAsync(p => p.Code == provinceCode);
         var item = new DealerLocation
         {
             Code = code,
             Name = dto.Name.Trim(),
             DealerTier = string.IsNullOrWhiteSpace(dto.DealerTier) ? "3S" : dto.DealerTier.Trim(),
             Brand = string.IsNullOrWhiteSpace(dto.Brand) ? "Hyundai" : dto.Brand.Trim(),
-            ProvinceCode = dto.ProvinceCode.Trim(),
-            ProvinceName = prov?.Name ?? dto.ProvinceCode.Trim(),
+            ProvinceCode = provinceCode,
+            ProvinceName = prov?.Name ?? provinceCode,
             DistrictOrWard = dto.DistrictOrWard?.Trim() ?? "",
             Address = dto.Address?.Trim() ?? "",
             Latitude = dto.Latitude == 0 ? (prov?.Latitude ?? 21.0285) : dto.Latitude,
@@ -229,13 +233,16 @@ public sealed class DealerLocatorService(AppDbContext db) : IDealerLocatorServic
         if (item == null) return (false, "Không tìm thấy đại lý.", null);
         if (string.IsNullOrWhiteSpace(dto.Name)) return (false, "Cần Tên đại lý.", null);
 
-        var prov = await db.Provinces.AsNoTracking().FirstOrDefaultAsync(p => p.Code == dto.ProvinceCode.Trim());
+        var provinceCode = dto.ProvinceCode?.Trim();
+        var prov = !string.IsNullOrWhiteSpace(provinceCode)
+            ? await db.Provinces.AsNoTracking().FirstOrDefaultAsync(p => p.Code == provinceCode)
+            : null;
         item.Name = dto.Name.Trim();
         if (!string.IsNullOrWhiteSpace(dto.DealerTier)) item.DealerTier = dto.DealerTier.Trim();
         if (!string.IsNullOrWhiteSpace(dto.Brand)) item.Brand = dto.Brand.Trim();
-        if (!string.IsNullOrWhiteSpace(dto.ProvinceCode))
+        if (!string.IsNullOrWhiteSpace(provinceCode))
         {
-            item.ProvinceCode = dto.ProvinceCode.Trim();
+            item.ProvinceCode = provinceCode;
             item.ProvinceName = prov?.Name ?? item.ProvinceCode;
         }
         item.DistrictOrWard = dto.DistrictOrWard?.Trim() ?? item.DistrictOrWard;

@@ -461,7 +461,7 @@ public sealed class GeoExportService(AppDbContext db) : IGeoExportService
     {
         var list = (await db.DealerLocations.AsNoTracking().OrderBy(d => d.Code).ToListAsync())
             .Where(d =>
-                (string.IsNullOrWhiteSpace(provinceCode) || d.ProvinceCode.Equals(provinceCode.Trim(), StringComparison.OrdinalIgnoreCase)) &&
+                DealerLocatorService.MatchesProvince(d, provinceCode) &&
                 (string.IsNullOrWhiteSpace(tier) || d.DealerTier.Equals(tier.Trim(), StringComparison.OrdinalIgnoreCase)))
             .ToList();
 
@@ -518,7 +518,7 @@ public sealed class GeoExportService(AppDbContext db) : IGeoExportService
     {
         var list = (await db.DealerLocations.AsNoTracking().OrderBy(d => d.Code).ToListAsync())
             .Where(d =>
-                (string.IsNullOrWhiteSpace(provinceCode) || d.ProvinceCode.Equals(provinceCode.Trim(), StringComparison.OrdinalIgnoreCase)) &&
+                DealerLocatorService.MatchesProvince(d, provinceCode) &&
                 (string.IsNullOrWhiteSpace(tier) || d.DealerTier.Equals(tier.Trim(), StringComparison.OrdinalIgnoreCase)))
             .ToList();
 
