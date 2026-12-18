@@ -394,6 +394,7 @@ export function DealerLocatorPage() {
   const removeDealer = async (d) => {
     try {
       await api.deleteDealer(d.id)
+      if (selectedDealer?.id === d.id) setSelectedDealer(null)
       setFlash({ ok: true, text: `Đã xóa đại lý ${d.code}.` })
       loadMetaAndPins()
       loadList()

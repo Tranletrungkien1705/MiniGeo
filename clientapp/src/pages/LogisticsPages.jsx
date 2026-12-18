@@ -506,10 +506,12 @@ export function LeadTimesPage() {
     } catch (e) { setFlash({ ok: false, text: e.message }) }
   }
 
+  const reloadAllLeads = () => api.leadTimes({ page: 1, pageSize: 200 }).then(r => setAllLeads(r.data?.items || [])).catch(() => {})
+
   useEffect(() => {
     api.provinces().then(r => setProvs(r.data || [])).catch(e => setFlash({ ok: false, text: e.message }))
     api.borderGates({ page: 1, pageSize: 200 }).then(r => setGates(r.data?.items || [])).catch(e => setFlash({ ok: false, text: e.message }))
-    api.leadTimes({ page: 1, pageSize: 200 }).then(r => setAllLeads(r.data?.items || [])).catch(() => {})
+    reloadAllLeads()
   }, [])
 
   const heatProvs = useMemo(() => {
@@ -589,6 +591,7 @@ export function LeadTimesPage() {
       }
       setModalOpen(false)
       load()
+      reloadAllLeads()
     } catch (err) { setFlash({ ok: false, text: err.message }) } finally { setSaving(false) }
   }
 
@@ -598,6 +601,7 @@ export function LeadTimesPage() {
       await api.deleteLeadTime(m.id)
       setFlash({ ok: true, text: `Đã xóa tuyến #${m.id}.` })
       load()
+      reloadAllLeads()
     } catch (err) { setFlash({ ok: false, text: err.message }) }
   }
 
@@ -695,7 +699,7 @@ export function LeadTimesPage() {
                 {selectedCell.delay > 0 ? ` (bao gồm +${selectedCell.delay}h trễ cửa khẩu — cảnh báo lưu bãi)` : ''}.
                 {selectedCell.route ? ` Cut-off ${selectedCell.route.cutOffTime} · Cam kết D+${selectedCell.route.promisedDays} ngày.` : ''}
               </span>
-              <button type="button" className="btn xs" onClick={() => nav('/estimator')}>Mở Tính Cước tuyến này →</button>
+              <button type="button" className="btn xs" onClick={() => nav(`/estimator?from=${encodeURIComponent(selectedCell.orig.code)}&to=${encodeURIComponent(selectedCell.dst.code)}`)}>Mở Tính Cước tuyến này →</button>
             </div>
           )}
         </div>
