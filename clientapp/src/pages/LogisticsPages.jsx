@@ -55,9 +55,16 @@ export function BorderGatesPage() {
     } catch (e) { setFlash({ ok: false, text: e.message }) }
   }
 
+  const reloadAllGates = async () => {
+    try {
+      const r = await api.borderGates({ page: 1, pageSize: 200 })
+      setAllGateCodes(r.data?.items || [])
+    } catch (e) { setFlash({ ok: false, text: e.message }) }
+  }
+
   useEffect(() => {
     api.provinces().then(r => setProvs(r.data || [])).catch(e => setFlash({ ok: false, text: e.message }))
-    api.borderGates({ page: 1, pageSize: 200 }).then(r => setAllGateCodes(r.data?.items || [])).catch(e => setFlash({ ok: false, text: e.message }))
+    reloadAllGates()
   }, [])
 
   useEffect(() => { load() }, [q, gateType, stateFilter, page, pageSize])
@@ -109,6 +116,7 @@ export function BorderGatesPage() {
       }
       setModalOpen(false)
       load()
+      reloadAllGates()
     } catch (err) {
       setFlash({ ok: false, text: err.message })
     } finally { setSaving(false) }
@@ -128,6 +136,7 @@ export function BorderGatesPage() {
         text: res.advisory
       })
       load()
+      reloadAllGates()
     } catch (err) { setFlash({ ok: false, text: err.message }) }
   }
 
@@ -137,6 +146,7 @@ export function BorderGatesPage() {
       await api.deleteBorderGate(g.code)
       setFlash({ ok: true, text: `Đã xóa ${g.code}.` })
       load()
+      reloadAllGates()
     } catch (err) { setFlash({ ok: false, text: err.message }) }
   }
 
@@ -790,9 +800,13 @@ export function EstimatorPage() {
     const sp = new URLSearchParams(loc.search)
     const f = sp.get('from')
     const t = sp.get('to')
+    const initialForm = (f || t)
+      ? { ...form, originProvinceCode: f || form.originProvinceCode, destProvinceCode: t || form.destProvinceCode, borderGateCode: f === '20' ? '20CK01' : '' }
+      : form
     if (f || t) {
-      setForm(prev => ({ ...prev, originProvinceCode: f || prev.originProvinceCode, destProvinceCode: t || prev.destProvinceCode, borderGateCode: f === '20' ? '20CK01' : '' }))
+      setForm(initialForm)
     }
+    calculate(initialForm)
     Promise.all([api.provinces(), api.borderGates({ page: 1, pageSize: 200 })])
       .then(([pR, gR]) => {
         setProvs(pR.data || [])
@@ -830,8 +844,6 @@ export function EstimatorPage() {
       setRes(null)
     } finally { setLoading(false) }
   }
-
-  useEffect(() => { calculate() }, [])
 
   const exportParams = {
     origin: form.originProvinceCode,

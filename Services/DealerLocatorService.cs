@@ -146,26 +146,27 @@ public sealed class DealerLocatorService(AppDbContext db) : IDealerLocatorServic
         double originLng = lng ?? 105.8542;
         string originLabel = "Hà Nội (Mặc định)";
 
-        if (!string.IsNullOrWhiteSpace(provinceCode))
+        if (lat.HasValue && lng.HasValue)
+        {
+            originLabel = $"GPS ({originLat:0.####}, {originLng:0.####})";
+        }
+        else if (!string.IsNullOrWhiteSpace(provinceCode) && !lat.HasValue && !lng.HasValue)
         {
             var pvKey = provinceCode.Trim();
             var prov = await db.Provinces.AsNoTracking()
                 .FirstOrDefaultAsync(p => p.Code == pvKey || p.Name.ToLower().Contains(pvKey.ToLower()));
-            if (prov != null && prov.Latitude.HasValue && prov.Longitude.HasValue && !lat.HasValue && !lng.HasValue)
+            if (prov != null && prov.Latitude.HasValue && prov.Longitude.HasValue)
             {
                 originLat = prov.Latitude.Value;
                 originLng = prov.Longitude.Value;
                 originLabel = $"{prov.Name} ({prov.Code})";
             }
         }
-        else if (lat.HasValue && lng.HasValue)
-        {
-            originLabel = $"GPS ({originLat:0.####}, {originLng:0.####})";
-        }
 
         var dealers = await db.DealerLocations.AsNoTracking().Where(d => d.FlagActive).ToListAsync();
         var filtered = dealers
             .Where(d =>
+                MatchesProvince(d, provinceCode) &&
                 (string.IsNullOrWhiteSpace(tier) || d.DealerTier.Equals(tier.Trim(), StringComparison.OrdinalIgnoreCase)) &&
                 MatchesService(d, service))
             .Select(d =>
