@@ -265,33 +265,33 @@ public sealed class Vn34ProvinceStore : IAsyncDisposable
         ("MAP-42-42", "42", "Hà Tĩnh", "TP. Hà Tĩnh", "Phường Bắc Hà", "42", "Hà Tĩnh", "Phường Thành Sen", "Retained", "Giữ nguyên địa giới tỉnh Hà Tĩnh; bỏ cấp huyện sang 2 cấp.")
     ];
 
-    // Quy tắc chuẩn hóa phường/xã tiêu biểu khi chuyển đổi 3 cấp → 2 cấp (không phân biệt dấu).
-    private static readonly Dictionary<string, string> WardNormalizationHints = new(StringComparer.OrdinalIgnoreCase)
+    // Quy tắc chuẩn hóa phường/xã tiêu biểu khi chuyển đổi 3 cấp → 2 cấp, gắn phạm vi theo mã tỉnh cũ (63).
+    private static readonly Dictionary<(string OldProvinceCode63, string FoldedWard), string> WardNormalizationHints = new()
     {
-        ["ben nghe"] = "Phường Sài Gòn",
-        ["ben thanh"] = "Phường Sài Gòn",
-        ["da kao"] = "Phường Sài Gòn",
-        ["phu cuong"] = "Phường Thủ Dầu Một",
-        ["hiep thanh"] = "Phường Thủ Dầu Một",
-        ["chanh nghia"] = "Phường Thủ Dầu Một",
-        ["thang tam"] = "Phường Vũng Tàu",
-        ["minh an"] = "Phường Hội An",
-        ["cam pho"] = "Phường Hội An",
-        ["tran hung dao"] = "Phường Hải Dương",
-        ["hang bac"] = "Phường Hoàn Kiếm",
-        ["hang dao"] = "Phường Hoàn Kiếm",
-        ["dich vong"] = "Phường Cầu Giấy",
-        ["hai chau 1"] = "Phường Hải Châu",
-        ["hoang van thu"] = "Phường Hồng Bàng",
-        ["duong dong"] = "Đặc khu Phú Quốc",
-        ["an thoi"] = "Đặc khu Phú Quốc",
-        ["cai rong"] = "Đặc khu Vân Đồn",
-        ["con dao"] = "Đặc khu Côn Đảo",
-        ["phu hoi"] = "Phường Thuận Hóa",
-        ["loc tho"] = "Phường Nha Trang",
-        ["lam son"] = "Phường Hạc Thành",
-        ["hung binh"] = "Phường Thành Vinh",
-        ["bac ha"] = "Phường Thành Sen"
+        [("79", "ben nghe")] = "Phường Sài Gòn",
+        [("79", "ben thanh")] = "Phường Sài Gòn",
+        [("79", "da kao")] = "Phường Sài Gòn",
+        [("74", "phu cuong")] = "Phường Thủ Dầu Một",
+        [("74", "hiep thanh")] = "Phường Thủ Dầu Một",
+        [("74", "chanh nghia")] = "Phường Thủ Dầu Một",
+        [("77", "thang tam")] = "Phường Vũng Tàu",
+        [("49", "minh an")] = "Phường Hội An",
+        [("49", "cam pho")] = "Phường Hội An",
+        [("30", "tran hung dao")] = "Phường Hải Dương",
+        [("01", "hang bac")] = "Phường Hoàn Kiếm",
+        [("01", "hang dao")] = "Phường Hoàn Kiếm",
+        [("01", "dich vong")] = "Phường Cầu Giấy",
+        [("48", "hai chau 1")] = "Phường Hải Châu",
+        [("31", "hoang van thu")] = "Phường Hồng Bàng",
+        [("91", "duong dong")] = "Đặc khu Phú Quốc",
+        [("91", "an thoi")] = "Đặc khu Phú Quốc",
+        [("22", "cai rong")] = "Đặc khu Vân Đồn",
+        [("77", "con dao")] = "Đặc khu Côn Đảo",
+        [("46", "phu hoi")] = "Phường Thuận Hóa",
+        [("56", "loc tho")] = "Phường Nha Trang",
+        [("38", "lam son")] = "Phường Hạc Thành",
+        [("40", "hung binh")] = "Phường Thành Vinh",
+        [("42", "bac ha")] = "Phường Thành Sen"
     };
 
     public Vn34ProvinceStore(string connectionString)
@@ -740,7 +740,10 @@ public sealed class Vn34ProvinceStore : IAsyncDisposable
             confidence = 96;
         if (!string.IsNullOrWhiteSpace(oldWardRaw))
             confidence += 2;
-        if (WardNormalizationHints.ContainsKey(CleanWardPrefix(FoldVi(oldWardRaw))))
+        var foldedWard = CleanWardPrefix(FoldVi(oldWardRaw));
+        if (matchedMapping != null &&
+            (CleanWardPrefix(FoldVi(matchedMapping.OldWardSample)) == foldedWard ||
+             WardNormalizationHints.ContainsKey((matchedMapping.OldProvinceCode63, foldedWard))))
             confidence = 99;
         confidence = Math.Clamp(confidence, 80, 99);
 
@@ -793,14 +796,14 @@ public sealed class Vn34ProvinceStore : IAsyncDisposable
         if (!string.IsNullOrWhiteSpace(oldWardRaw))
         {
             var foldedWard = CleanWardPrefix(FoldVi(oldWardRaw));
-            if (WardNormalizationHints.TryGetValue(foldedWard, out var canonicalWard))
-            {
-                return canonicalWard;
-            }
-
             if (mapping != null && CleanWardPrefix(FoldVi(mapping.OldWardSample)) == foldedWard)
             {
                 return mapping.NewWard2TierSample;
+            }
+
+            if (mapping != null && WardNormalizationHints.TryGetValue((mapping.OldProvinceCode63, foldedWard), out var canonicalWard))
+            {
+                return canonicalWard;
             }
 
             // Đảm bảo giữ tiền tố chuẩn Phường / Xã / Đặc khu

@@ -73,8 +73,8 @@ const SIDEBAR_TIERS = [
   ...MODULES[0].items
 ]
 
-// Only tabular / report screens may render the page-level export bar.
-const EXPORT_ROUTES = ['/provinces', '/wards', '/hierarchy', '/vn34-merger', '/border-gates', '/freight-zones', '/lead-times', '/dealer-locator']
+// Routes that register useVinaPageExport may render the page-level export bar.
+const EXPORT_ROUTES = ['/', '/provinces', '/wards', '/hierarchy', '/search', '/convert', '/distance', '/vn34-merger', '/border-gates', '/freight-zones', '/lead-times', '/estimator', '/dealer-locator']
 
 function readSsoError() {
   try {

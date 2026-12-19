@@ -724,7 +724,8 @@ export function DealerLocatorPage() {
             <div><label>Latitude</label><input type="number" step="0.0001" value={dealerModal.form.latitude} onChange={e => setDealerModal({ ...dealerModal, form: { ...dealerModal.form, latitude: e.target.value } })} /></div>
             <div><label>Longitude</label><input type="number" step="0.0001" value={dealerModal.form.longitude} onChange={e => setDealerModal({ ...dealerModal, form: { ...dealerModal.form, longitude: e.target.value } })} /></div>
             <div><label>Geo-Fence Radius (km)</label><input type="number" value={dealerModal.form.geoFenceRadiusKm} onChange={e => setDealerModal({ ...dealerModal, form: { ...dealerModal.form, geoFenceRadiusKm: e.target.value } })} /></div>
-            <div><label>Hotline</label><input value={dealerModal.form.hotline} onChange={e => setDealerModal({ ...dealerModal, form: { ...dealerModal.form, hotline: e.target.value } })} /></div>
+            <div><label>Hotline</label><input value={dealerModal.form.hotline || ''} onChange={e => setDealerModal({ ...dealerModal, form: { ...dealerModal.form, hotline: e.target.value } })} /></div>
+            <div><label>Email</label><input type="email" placeholder="dealer@vinacore.vn" value={dealerModal.form.email || ''} onChange={e => setDealerModal({ ...dealerModal, form: { ...dealerModal.form, email: e.target.value } })} /></div>
           </div>
           <div style={{ marginTop: 10 }}><label>Địa chỉ</label><input value={dealerModal.form.address} onChange={e => setDealerModal({ ...dealerModal, form: { ...dealerModal.form, address: e.target.value } })} /></div>
           <div style={{ marginTop: 10 }}><label>Dịch vụ cung cấp</label><input value={dealerModal.form.services} onChange={e => setDealerModal({ ...dealerModal, form: { ...dealerModal.form, services: e.target.value } })} /></div>
