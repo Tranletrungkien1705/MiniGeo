@@ -154,7 +154,7 @@ export function Convert() {
   }
   useEffect(() => {
     const t = sp.get('tab')
-    if (t === 'oldToNew' || t === 'newToOld' || t === 'batch' || t === 'exceptions') setTabState(t)
+    setTabState(t === 'newToOld' || t === 'batch' || t === 'exceptions' ? t : 'oldToNew')
   }, [sp])
   const [oldQuery, setOldQuery] = useState('Vĩnh Phúc')
   const [oldList, setOldList] = useState([])

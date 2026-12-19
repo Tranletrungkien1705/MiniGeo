@@ -66,7 +66,7 @@ public sealed class DealerLocatorController(IDealerLocatorService svc, ICache ca
     public async Task<IActionResult> UpdateDealer(int id, [FromBody] DealerUpsertDto dto)
     {
         var (ok, err, dealer) = await svc.UpdateDealerAsync(id, dto);
-        if (!ok) return BadRequest(new { error = err });
+        if (!ok) return err?.Contains("Không tìm thấy") == true ? NotFound(new { error = err }) : BadRequest(new { error = err });
         await cache.RemoveByPrefixAsync("geo:");
         return Ok(new { ok = true, dealer });
     }

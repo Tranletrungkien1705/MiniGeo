@@ -165,6 +165,7 @@ export function DealerLocatorPage() {
   useEffect(() => {
     loadMetaAndPins()
     runNearestSearch(21.0285, 105.8542)
+    loadInquiries(1, pageSize)
   }, [])
 
   useEffect(() => {

@@ -32,7 +32,7 @@ export function BorderGatesPage() {
   }
   useEffect(() => {
     const t = sp.get('tab')
-    if (t === 'gates' || t === 'reroute') setTabState(t)
+    setTabState(t === 'reroute' ? 'reroute' : 'gates')
   }, [sp])
   const [provs, setProvs] = useState([])
   const [allGateCodes, setAllGateCodes] = useState([])
@@ -479,7 +479,7 @@ export function LeadTimesPage() {
   }
   useEffect(() => {
     const t = sp.get('tab')
-    if (t === 'matrix' || t === 'heatmap') setTabState(t)
+    setTabState(t === 'heatmap' ? 'heatmap' : 'matrix')
   }, [sp])
   const [heatmapRegion, setHeatmapRegion] = useState('ALL')
   const [allLeads, setAllLeads] = useState([])
