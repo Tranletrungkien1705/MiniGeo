@@ -250,6 +250,12 @@ app.MapPost("/api/v1/auth/workspace-session", (
     HttpContext http,
     IDataProtectionProvider dp) =>
 {
+    // Ngoài Development không cho tự khai vai trò: chỉ trả vai trò thật của phiên SSO.
+    if (!app.Environment.IsDevelopment())
+    {
+        var actor = GeoLocatorCopilotPlatformExtensions.ResolveActor(http);
+        return Results.Ok(new { ok = true, userId = actor.UserId, fullName = actor.FullName, roles = actor.Roles });
+    }
     var role = string.IsNullOrWhiteSpace(req.Role) ? "Äiá»u phá»‘i Logistics" : req.Role.Trim();
     var userId = string.IsNullOrWhiteSpace(req.UserId) ? $"geo-{role.ToLowerInvariant().Replace(" ", "-")}" : req.UserId.Trim();
     var fullName = string.IsNullOrWhiteSpace(req.FullName) ? $"ChuyĂªn viĂªn {role}" : req.FullName.Trim();
