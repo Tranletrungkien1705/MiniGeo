@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { api, downloadExport, exportCurrentTable, REGIONS } from '../api'
-import { BoundaryPreview, DetailDrawer, EnterpriseBarChart, EnterpriseDonutChart, Icon, Pagination } from '../components/EnterprisePrimitives'
-import { VinaWorkflowMap, useVinaPageExport } from '../vinacore-ui/index.js'
+import { BoundaryPreview, DetailDrawer, Icon, Pagination } from '../components/EnterprisePrimitives'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
+import { VinaScene } from '../scene/VinaScene.jsx'
 
 export function Flash({ msg, onDismiss }) {
   if (!msg) return null
@@ -129,205 +130,133 @@ export function ProvinceDrawer({ code, onClose, onJumpDistance }) {
   )
 }
 
+const DASH = {
+  provinces: () => api.provinces().then(r => r.data || []),
+  dealers: () => api.dealers({ page: 1, pageSize: 50 }).then(r => r.data),
+  gates: () => api.borderGates({ page: 1, pageSize: 100 }).then(r => r.data),
+  inquiries: () => api.dealerInquiries({ page: 1, pageSize: 50 }).then(r => r.data)
+}
+const nf = new Intl.NumberFormat('vi-VN')
+const GATE_STATE = { NormalOpen: 'Thông thoáng', PeakQueue: 'Đang xếp hàng', Congested: 'Ùn tắc', CustomsHold: 'Hải quan tạm giữ', EmergencyClosed: 'Đóng khẩn cấp' }
+const dayKey = d => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' })
+
+// Mỗi khối tự tải và tự báo lỗi, một nguồn hỏng không làm trắng cả trang.
+function DashBlock({ of, state, retry, height = 90, children }) {
+  const broken = of.filter(k => state.failed[k])
+  if (broken.length) return <p className="mp-failed" role="alert">Không tải được phần này. <button type="button" onClick={() => broken.forEach(retry)}>Thử lại</button></p>
+  if (of.some(k => !state.data[k])) return <div className="mp-skel" style={{ height }} role="status" aria-label="Đang tải" />
+  return children()
+}
+
 export function Dashboard() {
-  const [d, setD] = useState(null)
-  const [provs, setProvs] = useState([])
-  const [gates, setGates] = useState([])
-  const [counts, setCounts] = useState({ dealers: 24, zones: 6, leadTimes: 0 })
-  const [err, setErr] = useState(null)
+  const [state, setState] = useState({ data: {}, failed: {} })
   const [openCode, setOpenCode] = useState(null)
   const navigate = useNavigate()
 
-  useEffect(() => {
-    Promise.all([
-      api.dashboard(),
-      api.provinces(),
-      api.borderGates({ page: 1, pageSize: 100 }),
-      api.dealers({ page: 1, pageSize: 1 }).catch(() => ({ data: { total: 24 } })),
-      api.freightZones({ page: 1, pageSize: 1 }).catch(() => ({ data: { total: 6 } })),
-      api.leadTimes({ page: 1, pageSize: 1 }).catch(() => ({ data: { total: 0 } }))
-    ])
-      .then(([dashR, provR, gateR, dealR, zoneR, ltR]) => {
-        setD(dashR.data)
-        setProvs(provR.data || [])
-        setGates(gateR.data?.items || [])
-        setCounts({
-          dealers: dealR.data?.total ?? 24,
-          zones: zoneR.data?.total ?? (dashR.data?.freightZones || 6),
-          leadTimes: ltR.data?.total ?? (dashR.data?.leadTimes || 0)
-        })
-      })
-      .catch(e => setErr(e.message))
-  }, [])
+  const load = key => {
+    setState(s => ({ ...s, failed: { ...s.failed, [key]: false } }))
+    return DASH[key]()
+      .then(data => setState(s => ({ ...s, data: { ...s.data, [key]: data } })))
+      .catch(() => setState(s => ({ ...s, failed: { ...s.failed, [key]: true } })))
+  }
+  useEffect(() => { Object.keys(DASH).forEach(load) }, [])
 
   useVinaPageExport({
-    title: 'Tổng quan Địa giới & Hạ tầng Logistics VN 2025',
+    title: 'Tổng quan mạng lưới điểm',
     onExportExcel: () => downloadExport(api.exportExcelUrl(), 'MiniGeo-DiaGioi-2025.xlsx'),
     onExportPdf: () => downloadExport(api.exportPdfUrl(), 'MiniGeo-DiaGioi-2025.pdf')
   }, [])
 
-  if (err) return <Flash msg={{ ok: false, text: `Lỗi tải dữ liệu tổng quan: ${err}` }} />
-  if (!d) return <div className="card"><p className="muted">Đang tải dữ liệu hành chính & logistics 2025…</p></div>
+  const { provinces, dealers, gates, inquiries } = state.data
+  const slow = (gates?.items || []).filter(g => g.operationalState !== 'NormalOpen')
+  const pins = useMemo(() => {
+    if (!provinces || !dealers || !gates) return []
+    return provinces.map(p => {
+      const d = dealers.items.filter(x => x.provinceCode === p.code).length
+      const g = gates.items.filter(x => x.provinceCode === p.code)
+      return { code: p.code, name: p.name, lng: p.longitude, lat: p.latitude, dealers: d, gates: g.length, value: d + g.length, bad: g.some(x => x.operationalState !== 'NormalOpen') }
+    }).filter(p => p.value > 0).sort((a, b) => b.value - a.value)
+      .reduce((far, p) => (far.length < 7 && far.every(q => Math.hypot(q.lng - p.lng, q.lat - p.lat) > 1.2) ? [...far, p] : far), []) // cờ sát nhau thì che nhau, chỉ cắm tỉnh nhiều điểm hơn
+  }, [provinces, dealers, gates])
+  const scene = useMemo(() => ({ pins, dots: (dealers?.items || []).map(d => [d.longitude, d.latitude]) }), [pins, dealers])
 
-  const byRegion = REGIONS.map(reg => ({ label: `Miền ${reg}`, value: provs.filter(p => p.region === reg).length }))
-  const kindSlices = [
-    { label: 'TP Trung ương', value: d.cities, color: '#0369a1' },
-    { label: 'Tỉnh', value: Math.max(0, d.provinces - d.cities), color: '#0ea5e9' }
-  ]
-
-  const congestedGates = gates.filter(g => g.operationalState !== 'NormalOpen').length
-  const workflowSteps = [
-    {
-      id: 'b1', stepNo: 1, phase: 'input',
-      title: 'Danh mục Tỉnh/Huyện/Xã & Sáp nhập 34 Tỉnh',
-      subtitle: 'Cây hành chính 2 cấp VN 2025, ranh giới GeoJSON & mã CQT TT78',
-      role: 'Quản trị',
-      count: `${d.provinces} tỉnh`,
-      status: 'ok',
-      to: '/provinces'
-    },
-    {
-      id: 'b2', stepNo: 2, phase: 'input',
-      title: 'Chuẩn hóa Địa chỉ & Hàng đợi Ngoại lệ',
-      subtitle: 'Ánh xạ 63↔34 tỉnh thành, chuẩn hóa Batch & xử lý địa chỉ ngoại lệ',
-      role: 'Vận hành',
-      count: `${d.oldMapped} ánh xạ`,
-      status: 'ok',
-      to: '/convert?tab=exceptions',
-      passLabel: 'Khớp 34 tỉnh → Mạng lưới ĐL',
-      passRoute: '/dealer-locator',
-      failLabel: 'Ngoại lệ → Xử lý chuyển đổi',
-      failRoute: '/convert?tab=exceptions'
-    },
-    {
-      id: 'b3', stepNo: 3, phase: 'process',
-      title: 'Cửa khẩu, Cảng biển ICD & Hub Logistics',
-      subtitle: 'Quản trị Hữu Nghị, Tân Thanh, Móng Cái, Lào Cai, Cát Lái, Hải Phòng',
-      role: 'Logistics',
-      count: d.borderGates || gates.length,
-      countLabel: 'cổng/hub',
-      status: 'ok',
-      to: '/border-gates'
-    },
-    {
-      id: 'b4', stepNo: 4, phase: 'process',
-      title: 'Mạng lưới 24 Đại lý & Bản đồ Định vị',
-      subtitle: 'Định vị GPS Haversine, Geo-Fence bán kính & điều phối showroom 3S',
-      role: 'Kinh doanh',
-      count: counts.dealers,
-      countLabel: 'đại lý',
-      status: 'ok',
-      to: '/dealer-locator'
-    },
-    {
-      id: 'b5', stepNo: 5, phase: 'approve',
-      title: 'Giám sát Tắc biên & Tự động Đổi tuyến',
-      subtitle: 'Phát hiện ùn tắc cửa khẩu (+24h) & kích hoạt Auto-Reroute tức thời',
-      role: 'Điều phối',
-      count: congestedGates,
-      countLabel: 'tắc biên',
-      pendingCount: congestedGates,
-      status: congestedGates > 0 ? 'warn' : 'ok',
-      to: '/border-gates?tab=reroute',
-      passLabel: 'Thông tuyến → Biểu cước ODA',
-      passRoute: '/freight-zones',
-      failLabel: 'Tắc biên → Báo giá Đổi tuyến',
-      failRoute: '/estimator'
-    },
-    {
-      id: 'b6', stepNo: 6, phase: 'finance',
-      title: 'Biểu cước Vùng sâu/Hải đảo & ODA',
-      subtitle: 'Phân vùng cước Z1–Z6, hệ số DIM, BAF %, phụ phí ODA & tính cước',
-      role: 'Kế toán',
-      count: `${counts.zones} Zone`,
-      status: 'ok',
-      to: '/freight-zones'
-    },
-    {
-      id: 'b7', stepNo: 7, phase: 'done',
-      title: 'Heatmap Lead-Time 34×34 & Rủi ro Lưu bãi',
-      subtitle: 'Ma trận Lead-Time 34×34 tỉnh, giờ Cut-off & cảnh báo lưu kho bãi',
-      role: 'Quản lý',
-      count: `${counts.leadTimes} tuyến`,
-      status: 'ok',
-      to: '/lead-times?tab=heatmap'
-    }
-  ]
+  const days = Array.from({ length: 14 }, (_, i) => { const day = dayKey(Date.now() - (13 - i) * 864e5); return { day, n: (inquiries?.items || []).filter(q => dayKey(q.createdAt) === day).length } })
+  const top = Math.max(1, ...days.map(d => d.n))
+  const waiting = (inquiries?.items || []).filter(q => q.status === 'MATCHED').length
 
   return (
-    <>
-      <VinaWorkflowMap
-        title="Bản đồ Luồng Địa giới 34 Tỉnh, Cửa khẩu & Mạng lưới Đại lý (7 Bước)"
-        subtitle="Lọc theo vai trò phụ trách hoặc nhấp vào từng bước để mở ngay màn hình chuẩn hóa, tắc biên, biểu cước hay Heatmap 34×34."
-        steps={workflowSteps}
-        activeStepId="b1"
-        onSelectStep={(step) => {
-          const target = step?.route || step?.to
-          if (target) navigate(target)
-        }}
-      />
+    <div className="mp" data-dash="nen-ban-do">
+      <section className="mp-stage">
+        <VinaScene
+          className="mp-scene"
+          label="Bản đồ nổi Việt Nam, ghim theo tỉnh"
+          load={() => import('../scene/globe.js')}
+          data={scene}
+          items={pins.map(p => ({ label: p.name, note: [p.dealers && `${p.dealers} đại lý`, p.gates && `${p.gates} cửa khẩu, cảng`].filter(Boolean).join(', ') }))}
+          onPick={i => pins[i] && setOpenCode(pins[i].code)}
+        />
+        <div className="mp-rail">
+          <DashBlock of={['dealers', 'gates']} state={state} retry={load} height={210}>
+            {() => (
+              <>
+                <h1><b>{nf.format(dealers.total + gates.total)}</b> điểm trên bản đồ</h1>
+                <p>{`${nf.format(dealers.total)} đại lý và ${nf.format(gates.total)} cửa khẩu, cảng, kho trung chuyển.`}</p>
+                {dealers.total + gates.total === 0 && <p>Chưa có điểm nào, nên bản đồ chưa có ghim.</p>}
+              </>
+            )}
+          </DashBlock>
+          <h2>Cần xử lý</h2>
+          <DashBlock of={['gates', 'inquiries']} state={state} retry={load} height={132}>
+            {() => slow.length + waiting === 0 ? <p>Các cửa khẩu đều thông thoáng, không có khách chờ gọi.</p> : (
+              <ul className="mp-todo">
+                {slow.slice(0, 3).map(g => (
+                  <li key={g.code}><button type="button" onClick={() => navigate('/border-gates')}><strong>{g.name}</strong><span className="late">{`${GATE_STATE[g.operationalState] || g.operationalState}, chậm ${nf.format(g.congestionDelayHours)} giờ`}</span></button></li>
+                ))}
+                {waiting > 0 && <li><button type="button" onClick={() => navigate('/dealer-locator')}><strong>{`${waiting} khách chờ đại lý gọi lại`}</strong><span>Đã ghép đại lý gần nhất</span></button></li>}
+              </ul>
+            )}
+          </DashBlock>
+        </div>
+      </section>
 
-      <div className="toolbar">
+      <section className="mp-below">
         <div>
-          <h1>Tổng quan Địa giới & Hạ tầng Logistics VN 2025</h1>
-          <div className="muted">Danh mục 2 cấp (34 Tỉnh/TP → Phường/Xã/Đặc khu), ánh xạ 63↔34, Cửa khẩu, Phân vùng Giá cước & Ma trận Lead-Time.</div>
+          <h2>Khách tìm đại lý, 14 ngày</h2>
+          <DashBlock of={['inquiries']} state={state} retry={load} height={210}>
+            {() => days.every(d => d.n === 0) ? <p>14 ngày qua chưa có khách nào gửi yêu cầu.</p> : (
+              <div className="mp-days" role="img" aria-label={days.filter(d => d.n).map(d => `${d.day}: ${d.n} khách`).join('; ')}>
+                {days.map(d => <div key={d.day} title={`${d.day.slice(8)}/${d.day.slice(5, 7)}: ${d.n} khách`}>{d.n > 0 && <b>{d.n}</b>}<i style={{ height: `${(d.n / top) * 130}px` }} /><small>{`${d.day.slice(8)}/${d.day.slice(5, 7)}`}</small></div>)}
+              </div>
+            )}
+          </DashBlock>
+          <h2>Thông quan lâu nhất</h2>
+          <DashBlock of={['gates']} state={state} retry={load} height={180}>
+            {() => {
+              const rows = gates.items.map(g => ({ ...g, hours: g.avgClearanceHours + g.congestionDelayHours })).sort((a, b) => b.hours - a.hours).slice(0, 6)
+              return rows.length === 0 ? <p>Chưa khai báo cửa khẩu nào.</p> : (
+                <ul className="mp-gates">
+                  {rows.map(g => <li key={g.code}><span>{g.name}</span><i className={g.operationalState === 'NormalOpen' ? '' : 'late'} style={{ '--w': g.hours / Math.max(1, rows[0].hours) }} /><b>{`${nf.format(g.hours)} giờ`}</b></li>)}
+                </ul>
+              )
+            }}
+          </DashBlock>
         </div>
-        <div className="sp" />
-      </div>
-
-      <div className="kpi-grid">
-        <div className="kpi"><div className="kpi-top"><span className="kpi-label">Tổng ĐVHC Cấp tỉnh</span><span className="kpi-icon"><Icon name="globe" /></span></div><div className="kpi-val">{d.provinces}</div><div className="kpi-sub"><span>TP TW: {d.cities} · Tỉnh: {Math.max(0, d.provinces - d.cities)}</span><span className="delta-up">VN 2025</span></div></div>
-        <div className="kpi"><div className="kpi-top"><span className="kpi-label">Phường / Xã / Đặc khu</span><span className="kpi-icon"><Icon name="list" /></span></div><div className="kpi-val">{d.wards.toLocaleString('vi-VN')}</div><div className="kpi-sub"><span>Ánh xạ tỉnh cũ: {d.oldMapped}</span></div></div>
-        <div className="kpi"><div className="kpi-top"><span className="kpi-label">Cửa khẩu, Cảng & Hub</span><span className="kpi-icon"><Icon name="gate" /></span></div><div className="kpi-val" style={{ color: 'var(--brand)' }}>{d.borderGates || gates.length}</div><div className="kpi-sub"><span>Cảnh báo ùn tắc: <b style={{ color: d.congestedGates > 0 ? 'var(--warn)' : 'var(--ok)' }}>{d.congestedGates || 0}</b></span></div></div>
-        <div className="kpi"><div className="kpi-top"><span className="kpi-label">Vùng cước & Lead-Time</span><span className="kpi-icon"><Icon name="truck" /></span></div><div className="kpi-val">{d.freightZones || 0} / {d.leadTimes || 0}</div><div className="kpi-sub"><span>Zone Z1–Z6 & Tuyến SLA</span></div></div>
-      </div>
-
-      <div className="charts-grid">
-        <div className="card"><div className="card-header"><h2 className="card-title">Phân bổ Tỉnh/Thành theo 3 Vùng miền</h2><span className="muted">Tổng {provs.length} đơn vị</span></div><EnterpriseBarChart data={byRegion} /></div>
-        <div className="card"><div className="card-header"><h2 className="card-title">Cơ cấu Tỉnh & TP Trung ương</h2><span className="muted">Tỷ trọng 2025</span></div><EnterpriseDonutChart slices={kindSlices} centerLabel="Cấp tỉnh" /></div>
-      </div>
-
-      <div className="split-grid">
-        <div className="card">
-          <div className="card-header"><h2 className="card-title">Tỉnh / TP trọng điểm (Nhấp để xem chi tiết)</h2><NavLink to="/provinces" className="btn xs ghost">Xem 34 tỉnh →</NavLink></div>
-          <div className="table-wrap">
-            <table><thead><tr><th>Mã</th><th>Tỉnh / Thành phố</th><th>Loại</th><th>CQT</th><th className="right">Diện tích (km²)</th></tr></thead>
-              <tbody>{provs.slice(0, 8).map(p => (
-                <tr key={p.code} className="clickable" onClick={() => setOpenCode(p.code)}>
-                  <td className="mono"><b>{p.code}</b></td><td><b>{p.name}</b></td>
-                  <td><span className={`badge ${p.kind.includes('Thành phố') ? 'primary' : 'secondary'}`}>{p.kind}</span></td>
-                  <td className="mono">{p.taxAuthorityCode || '—'}</td>
-                  <td className="right tnum">{p.areaKm2?.toLocaleString('vi-VN') || '—'}</td>
-                </tr>))}
-              </tbody>
-            </table>
-          </div>
+        <div>
+          <h2>Yêu cầu mới nhất</h2>
+          <DashBlock of={['inquiries']} state={state} retry={load} height={420}>
+            {() => inquiries.items.length === 0 ? <p>Chưa có yêu cầu nào.</p> : (
+              <ul className="mp-list">
+                {inquiries.items.slice(0, 7).map(q => (
+                  <li key={q.id}><strong>{q.customerName}</strong><span>{`${q.productOrVehicle || 'Chưa ghi sản phẩm'}, cách đại lý ${nf.format(q.distanceKm)} km`}</span><time>{new Date(q.createdAt).toLocaleDateString('vi-VN')}</time></li>
+                ))}
+              </ul>
+            )}
+          </DashBlock>
+          <button type="button" className="mp-link" onClick={() => navigate('/dealer-locator')}>Mở mạng lưới đại lý</button>
         </div>
-
-        <div className="card">
-          <div className="card-header">
-            <h2 className="card-title">Trạng thái Cửa khẩu & Cảng biển Live</h2>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <NavLink to="/estimator" className="btn xs">Tính cước</NavLink>
-              <NavLink to="/border-gates" className="btn xs ghost">Điều phối →</NavLink>
-            </div>
-          </div>
-          <div className="table-wrap">
-            <table><thead><tr><th>Mã</th><th>Tên Cửa khẩu / Cảng</th><th>Trạng thái</th><th className="right">Thông quan</th></tr></thead>
-              <tbody>{gates.slice(0, 8).map(g => (
-                <tr key={g.code}>
-                  <td className="mono"><b>{g.code}</b></td>
-                  <td><b>{g.name}</b><div className="muted">{g.gateType} · {g.provinceName}</div></td>
-                  <td><span className={`badge ${stateBadgeClass(g.operationalState)}`}>{g.operationalState}</span></td>
-                  <td className="right tnum">{g.avgClearanceHours}h{g.congestionDelayHours > 0 ? ` (+${g.congestionDelayHours}h)` : ''}</td>
-                </tr>))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      </section>
       <ProvinceDrawer code={openCode} onClose={() => setOpenCode(null)} onJumpDistance={c => { setOpenCode(null); navigate('/distance?from=' + c) }} />
-    </>
+    </div>
   )
 }
 

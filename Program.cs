@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
@@ -38,8 +39,8 @@ var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY")?.Trim().T
 if (string.IsNullOrWhiteSpace(ssoAuthority))
 {
     if (builder.Environment.IsProduction())
-        throw new InvalidOperationException("SSO_AUTHORITY chÆ°a Ä‘Æ°á»£c cáº¥u hĂ¬nh (báº¯t buá»™c á»Ÿ mĂ´i trÆ°á»ng Production).");
-    ssoAuthority = "https://minisso-pw2f.onrender.com"; // chá»‰ dĂ¹ng cho Development
+        throw new InvalidOperationException("SSO_AUTHORITY chưa được cấu hình (bắt buộc ở môi trường Production).");
+    ssoAuthority = "https://minisso-pw2f.onrender.com"; // chỉ dùng cho Development
 }
 var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
@@ -115,14 +116,20 @@ var apiWritePolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyB
     })
     .Build();
 
+// Dữ liệu tham chiếu (cửa khẩu, biểu cước, lead-time, đại lý): tài khoản chỉ có vai trò bên ngoài thì được xem, không được sửa.
+var masterWritePolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder(apiWritePolicy)
+    .RequireAssertion(ctx => !GeoRoles.IsExternal(ctx.User))
+    .Build();
+
 builder.Services.AddAuthorization(o =>
 {
     o.FallbackPolicy = gatePolicy;
     o.AddPolicy("ApiAccess", gatePolicy);
     o.AddPolicy("ApiMutation", apiWritePolicy);
+    o.AddPolicy("MasterWrite", masterWritePolicy);
 });
 
-// Whitelist host cá»¥ thá»ƒ (CORS_ALLOWED_HOSTS, phĂ¢n tĂ¡ch báº±ng dáº¥u pháº©y) â€” khĂ´ng cho phĂ©p wildcard *.onrender.com.
+// Whitelist host cụ thể (CORS_ALLOWED_HOSTS, phân tách bằng dấu phẩy) — không cho phép wildcard *.onrender.com.
 var AllowedCorsHosts = new HashSet<string>(
     (Environment.GetEnvironmentVariable("CORS_ALLOWED_HOSTS") ?? "")
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
@@ -219,14 +226,14 @@ app.MapGet("/api/seed-status", () => Results.Ok(new
     seedError
 })).AllowAnonymous();
 
-// API tham chiáº¿u cĂ´ng khai (dá»¯ liá»‡u hĂ nh chĂ­nh dĂ¹ng chung cho cáº£ fleet).
+// API tham chiếu công khai (dữ liệu hành chính dùng chung cho cả fleet).
 app.MapGet("/api/provinces", async (string? region, IGeoService svc) =>
     Results.Ok((await svc.ProvincesAsync(region)).Select(p => new { p.Code, p.Name, p.Kind, p.Region, p.MergedFrom, p.TaxAuthorityCode, p.DefaultZoneCode })));
 
 app.MapGet("/api/province/{code}", async (string code, IGeoService svc) =>
 {
     var p = await svc.GetProvinceAsync(code);
-    if (p == null) return Results.NotFound(new { error = "KhĂ´ng tĂ¬m tháº¥y tá»‰nh." });
+    if (p == null) return Results.NotFound(new { error = "Không tìm thấy tỉnh." });
     return Results.Ok(new
     {
         p.Code, p.Name, p.Kind, p.Region, p.MergedFrom, p.TaxAuthorityCode, p.DefaultZoneCode,
@@ -237,7 +244,7 @@ app.MapGet("/api/province/{code}", async (string code, IGeoService svc) =>
 
 app.MapGet("/api/search", async (string q, IGeoService svc) => Results.Ok(await svc.SearchAsync(q ?? "")));
 
-// Chuyá»ƒn Ä‘á»‹a chá»‰ cÅ© â†’ má»›i (sau sĂ¡p nháº­p 2025).
+// Chuyển địa chỉ cũ → mới (sau sáp nhập 2025).
 app.MapGet("/api/convert", async (string old, IGeoService svc) =>
 {
     var r = await svc.ConvertAsync(old ?? "");
@@ -256,9 +263,9 @@ app.MapPost("/api/v1/auth/workspace-session", (
         var actor = GeoLocatorCopilotPlatformExtensions.ResolveActor(http);
         return Results.Ok(new { ok = true, userId = actor.UserId, fullName = actor.FullName, roles = actor.Roles });
     }
-    var role = string.IsNullOrWhiteSpace(req.Role) ? "Äiá»u phá»‘i Logistics" : req.Role.Trim();
+    var role = string.IsNullOrWhiteSpace(req.Role) ? "Điều phối Logistics" : req.Role.Trim();
     var userId = string.IsNullOrWhiteSpace(req.UserId) ? $"geo-{role.ToLowerInvariant().Replace(" ", "-")}" : req.UserId.Trim();
-    var fullName = string.IsNullOrWhiteSpace(req.FullName) ? $"ChuyĂªn viĂªn {role}" : req.FullName.Trim();
+    var fullName = string.IsNullOrWhiteSpace(req.FullName) ? $"Chuyên viên {role}" : req.FullName.Trim();
     var token = GeoLocatorCopilotPlatformExtensions.ProtectSessionCookie(dp, userId, req.Email, fullName, role);
     http.Response.Cookies.Append(GeoLocatorCopilotPlatformExtensions.SessionCookieName, token, new CookieOptions
     {
@@ -283,5 +290,23 @@ app.MapFallbackToFile("index.html");
 app.Run();
 
 record GeoWorkspaceReq(string? UserId, string? Email, string? FullName, string? Role);
+
+public static class GeoRoles
+{
+    // Liệt kê vai nội bộ được phép (danh mục vai của MiniSSO): vai lạ hoặc "service" là bên ngoài.
+    private static readonly string[] Internal = ["admin", "superadmin", "systemtenantadmin", "networkadmin", "companyadmin", "manager", "director", "hr", "sales", "accountant", "warehouse", "kho", "dropshipmanager", "user"];
+
+    /// <summary>Tài khoản tự đăng ký ở MiniSSO chưa được quản trị gán tổ chức.</summary>
+    private static bool IsUnassigned(ClaimsPrincipal user) => user.Claims.Any(c => c.Type == "tenant" && c.Value.Equals("CHUA-GAN", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Đúng khi phiên đăng nhập không có vai nội bộ nào, hoặc tài khoản chưa được gán tổ chức.</summary>
+    public static bool IsExternal(ClaimsPrincipal user)
+    {
+        var roles = user.Claims.Where(c => c.Type is "role" or "roles" or ClaimTypes.Role)
+            .SelectMany(c => c.Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Select(r => r.ToLowerInvariant()).ToList();
+        return IsUnassigned(user) || (roles.Count > 0 && !roles.Any(r => Internal.Contains(r)));
+    }
+}
 
 public partial class Program { }

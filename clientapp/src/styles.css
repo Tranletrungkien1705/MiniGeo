@@ -1,10 +1,10 @@
 @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
-  --brand: #00703c;
-  --brand-hover: #005a30;
-  --brand-soft: #ecfdf5;
-  --brand-border: #a7f3d0;
+  --brand: #057c59;
+  --brand-hover: #04614a;
+  --brand-soft: #e9f6f1;
+  --brand-border: #a5d6c5;
   --accent: #059669;
 
   --bg: #f8fafc;
@@ -48,7 +48,7 @@ h2 { font-size: 15.5px; font-weight: 700; margin: 0 0 10px; }
   color: #0f172a; font-size: 12.2px; font-weight: 600;
   max-width: 195px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.geo-kbd { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 1px 5px; border-radius: 4px; background: #f1f5f9; color: #00703c; border: 1px solid #e2e8f0; }
+.geo-kbd { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 1px 5px; border-radius: 4px; background: #f1f5f9; color: #057c59; border: 1px solid #e2e8f0; }
 
 .geo-subbar {
   background: #fff; border: 1px solid var(--border); border-radius: 12px;
@@ -197,3 +197,58 @@ tbody tr.subrow td { background: #f8fafc; padding: 10px 16px; }
   .vsky-topbar, .geo-subbar, .no-print { display: none !important; }
   .vsky-main, .content-body { padding: 0 !important; max-width: none !important; }
 }
+
+/* Trang tổng quan: bản đồ nổi phủ kín màn đầu, bảng số neo bên trái */
+:root { --vc-brand: #057c59; }
+.mp { --ink: #21301f; --paper: #f6efdc; color: var(--ink); }
+.mp h1, .mp h2 { font-family: 'Lora Variable', Georgia, serif; letter-spacing: 0; color: var(--ink); }
+.mp h2 { font-size: 21px; font-weight: 600; margin: 0 0 12px; }
+.mp p { margin: 0; font-size: 15px; line-height: 1.55; }
+.mp-stage { position: relative; min-height: max(560px, calc(100vh - 150px)); display: flex; align-items: stretch; overflow: hidden; border-radius: 18px; background: #15403f; }
+.mp .mp-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mp-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--paper) 0, rgba(246, 239, 220, .93) 21%, rgba(246, 239, 220, 0) 40%); }
+.mp-rail { position: relative; z-index: 1; width: min(330px, 34%); padding: 34px 0 30px 34px; display: flex; flex-direction: column; justify-content: center; pointer-events: none; }
+.mp-rail button { pointer-events: auto; }
+.mp-rail h1 { font-size: 24px; font-weight: 600; margin: 0 0 8px; line-height: 1.2; }
+.mp-rail h1 b { display: block; font-size: clamp(84px, 9vw, 132px); line-height: .92; font-weight: 700; color: var(--vc-brand); font-variant-numeric: lining-nums; }
+.mp-rail h2 { margin-top: 30px; }
+.mp-todo, .mp-list, .mp-gates { list-style: none; margin: 0; padding: 0; }
+.mp-todo button { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-top: 1px solid rgba(33, 48, 31, .22); padding: 10px 0; min-height: 44px; cursor: pointer; }
+.mp-todo button:hover strong, .mp-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mp-todo strong, .mp-todo span, .mp-list strong, .mp-list span { display: block; }
+.mp-todo strong { font-size: 15px; font-weight: 600; }
+.mp-todo span { font-size: 13.5px; color: #4b5745; }
+.mp-todo .late { color: #a8321c; font-weight: 600; }
+.mp-below { display: grid; grid-template-columns: 1.15fr 1fr; gap: 56px; padding: 44px 34px 30px; }
+.mp-below > div > h2:nth-of-type(2) { margin-top: 40px; }
+.mp-days { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; align-items: end; height: 180px; border-bottom: 1px solid #c9c3ab; padding-bottom: 24px; }
+.mp-days div { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.mp-days i { width: 100%; max-width: 30px; border-radius: 4px 4px 0 0; background: var(--vc-brand); min-height: 0; }
+.mp-days b { font-size: 13px; }
+.mp-days small { position: absolute; bottom: -21px; font-size: 11.5px; color: #4b5745; white-space: nowrap; }
+.mp-gates li { display: grid; grid-template-columns: minmax(120px, 1.1fr) 1.4fr 62px; align-items: center; gap: 12px; padding: 7px 0; font-size: 14px; }
+.mp-gates i { height: 10px; border-radius: 0 5px 5px 0; background: var(--vc-brand); width: calc(var(--w) * 100%); }
+.mp-gates i.late { background: #d9482b; }
+.mp-gates b { text-align: right; font-variant-numeric: tabular-nums; }
+.mp-list li { display: grid; grid-template-columns: 1fr auto; padding: 12px 0; border-top: 1px solid #ddd6bd; column-gap: 16px; }
+.mp-list strong { font-size: 15.5px; font-weight: 600; }
+.mp-list span { grid-row: 2; font-size: 13.5px; color: #4b5745; }
+.mp-list time { font-size: 13px; color: #4b5745; }
+.mp-link { font: inherit; font-weight: 600; color: var(--vc-brand); background: none; border: 0; padding: 14px 0; min-height: 44px; cursor: pointer; }
+.mp-skel { border-radius: 8px; background: linear-gradient(100deg, rgba(33, 48, 31, .07) 30%, rgba(33, 48, 31, .15) 50%, rgba(33, 48, 31, .07) 70%) 0 0 / 220% 100%; animation: mp-wait 1.4s linear infinite; }
+@keyframes mp-wait { to { background-position: -220% 0; } }
+.mp-failed button { font: inherit; font-weight: 600; color: #a8321c; background: none; border: 0; text-decoration: underline; cursor: pointer; min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .mp-skel { animation: none; } }
+@media (max-width: 900px) {
+  .mp-stage { display: block; min-height: 0; border-radius: 14px; background: var(--paper); }
+  .mp .mp-scene { position: relative; inset: auto; height: 380px; }
+  .mp-stage::after { display: none; }
+  .mp-rail { width: auto; padding: 20px 18px 24px; }
+  .mp-below { grid-template-columns: minmax(0, 1fr); gap: 34px; padding: 30px 6px; }
+  .mp-days { gap: 3px; } .mp-days div:nth-child(even) small { display: none; }
+  .mp-gates li { grid-template-columns: 1fr 62px; } .mp-gates i { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Thanh menu, nút nổi theo màu riêng của app */
+html:root { --vsky-brand: var(--vc-brand); --vsky-brand-hover: color-mix(in srgb, var(--vc-brand) 82%, #000); --vsky-brand-soft: color-mix(in srgb, var(--vc-brand) 9%, #fff); --vsky-brand-border: color-mix(in srgb, var(--vc-brand) 32%, #fff); }
+html body .vc-copilot-fab { background: var(--vc-brand); }

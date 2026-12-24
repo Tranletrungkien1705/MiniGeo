@@ -27,7 +27,7 @@ const MODULES = [
   {
     id: 'overview', label: 'Tổng quan & Báo cáo', icon: 'dashboard',
     items: [
-      { to: '/', label: 'Tổng quan & Quy trình 7 bước', tag: 'Chỉ số', icon: 'dashboard', end: true, group: 'Nhóm 4 · Báo cáo thời gian giao hàng' },
+      { to: '/', label: 'Tổng quan mạng lưới', tag: 'Chỉ số', icon: 'dashboard', end: true, group: 'Nhóm 4 · Báo cáo thời gian giao hàng' },
       { to: '/lead-times?tab=heatmap', label: 'B7 · Bản đồ nhiệt thời gian giao & Lưu bãi', tag: '34×34', icon: 'truck', group: 'Nhóm 4 · Báo cáo thời gian giao hàng' }
     ]
   },

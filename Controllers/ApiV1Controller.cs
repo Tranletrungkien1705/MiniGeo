@@ -156,7 +156,7 @@ public class ApiV1Controller(IGeoService svc, ILogisticsService logistics, ICach
     }
 
     [HttpPost("border-gates")]
-    [Authorize(Policy = "ApiMutation")]
+    [Authorize(Policy = "MasterWrite")]
     public async Task<IActionResult> CreateBorderGate([FromBody] BorderGateUpsertDto dto)
     {
         var (ok, err, gate) = await logistics.CreateBorderGateAsync(dto);
@@ -166,7 +166,7 @@ public class ApiV1Controller(IGeoService svc, ILogisticsService logistics, ICach
     }
 
     [HttpPut("border-gates/{code}")]
-    [Authorize(Policy = "ApiMutation")]
+    [Authorize(Policy = "MasterWrite")]
     public async Task<IActionResult> UpdateBorderGate(string code, [FromBody] BorderGateUpsertDto dto)
     {
         var (ok, err, gate) = await logistics.UpdateBorderGateAsync(code, dto);
@@ -176,7 +176,7 @@ public class ApiV1Controller(IGeoService svc, ILogisticsService logistics, ICach
     }
 
     [HttpPost("border-gates/{code}/state")]
-    [Authorize(Policy = "ApiMutation")]
+    [Authorize(Policy = "MasterWrite")]
     public async Task<IActionResult> ToggleBorderGateState(string code, [FromBody] BorderGateStateReq? req)
     {
         var (ok, err, result) = await logistics.ToggleBorderGateStateAsync(code, req ?? new BorderGateStateReq(null));
@@ -186,7 +186,7 @@ public class ApiV1Controller(IGeoService svc, ILogisticsService logistics, ICach
     }
 
     [HttpDelete("border-gates/{code}")]
-    [Authorize(Policy = "ApiMutation")]
+    [Authorize(Policy = "MasterWrite")]
     public async Task<IActionResult> DeleteBorderGate(string code)
     {
         var (ok, err) = await logistics.DeleteBorderGateAsync(code);
@@ -210,7 +210,7 @@ public class ApiV1Controller(IGeoService svc, ILogisticsService logistics, ICach
     }
 
     [HttpPost("freight-zones")]
-    [Authorize(Policy = "ApiMutation")]
+    [Authorize(Policy = "MasterWrite")]
     public async Task<IActionResult> CreateFreightZone([FromBody] FreightRateZoneDto dto)
     {
         var (ok, err, zone) = await logistics.CreateFreightZoneAsync(dto);
@@ -220,7 +220,7 @@ public class ApiV1Controller(IGeoService svc, ILogisticsService logistics, ICach
     }
 
     [HttpPut("freight-zones/{zoneCode}")]
-    [Authorize(Policy = "ApiMutation")]
+    [Authorize(Policy = "MasterWrite")]
     public async Task<IActionResult> UpdateFreightZone(string zoneCode, [FromBody] FreightRateZoneDto dto)
     {
         var (ok, err, zone) = await logistics.UpdateFreightZoneAsync(zoneCode, dto);
@@ -230,7 +230,7 @@ public class ApiV1Controller(IGeoService svc, ILogisticsService logistics, ICach
     }
 
     [HttpDelete("freight-zones/{zoneCode}")]
-    [Authorize(Policy = "ApiMutation")]
+    [Authorize(Policy = "MasterWrite")]
     public async Task<IActionResult> DeleteFreightZone(string zoneCode)
     {
         var (ok, err) = await logistics.DeleteFreightZoneAsync(zoneCode);
@@ -254,7 +254,7 @@ public class ApiV1Controller(IGeoService svc, ILogisticsService logistics, ICach
     }
 
     [HttpPost("lead-times")]
-    [Authorize(Policy = "ApiMutation")]
+    [Authorize(Policy = "MasterWrite")]
     public async Task<IActionResult> CreateLeadTime([FromBody] LeadTimeUpsertDto dto)
     {
         var (ok, err, item) = await logistics.CreateLeadTimeAsync(dto);
@@ -264,7 +264,7 @@ public class ApiV1Controller(IGeoService svc, ILogisticsService logistics, ICach
     }
 
     [HttpPut("lead-times/{id:int}")]
-    [Authorize(Policy = "ApiMutation")]
+    [Authorize(Policy = "MasterWrite")]
     public async Task<IActionResult> UpdateLeadTime(int id, [FromBody] LeadTimeUpsertDto dto)
     {
         var (ok, err, item) = await logistics.UpdateLeadTimeAsync(id, dto);
@@ -274,7 +274,7 @@ public class ApiV1Controller(IGeoService svc, ILogisticsService logistics, ICach
     }
 
     [HttpDelete("lead-times/{id:int}")]
-    [Authorize(Policy = "ApiMutation")]
+    [Authorize(Policy = "MasterWrite")]
     public async Task<IActionResult> DeleteLeadTime(int id)
     {
         var (ok, err) = await logistics.DeleteLeadTimeAsync(id);
