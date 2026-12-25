@@ -212,6 +212,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseVinaSsoSilentRefresh();
 app.UseAuthentication();
+app.Use(MiniGeo.Services.CopilotGate.InvokeAsync);
 app.UseAuthorization();
 
 const string FaviconSvg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='#0369a1'/><text x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-size='14' font-weight='bold'>MG</text></svg>";
