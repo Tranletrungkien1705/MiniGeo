@@ -1,47 +1,61 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import { api, exportCurrentTable } from '../api'
 import { Pagination } from '../components/EnterprisePrimitives'
 import { Flash, ProvinceDrawer } from './DirectoryPages'
 import { useVinaPageExport } from '../vinacore-ui'
+import './geo-search-workspace.css'
 
 export function Search() {
   const [q, setQ] = useState('')
   const [hits, setHits] = useState([])
   const [auto, setAuto] = useState([])
-  const [addr, setAddr] = useState('Phường Sài Gòn, Quận 1, Bình Dương')
+  const [addr, setAddr] = useState('')
   const [lookupRes, setLookupRes] = useState(null)
   const [err, setErr] = useState(null)
   const [openCode, setOpenCode] = useState(null)
+  const queryGeneration = useRef(0)
+  const lookupGeneration = useRef(0)
+
+  useEffect(() => () => { queryGeneration.current++; lookupGeneration.current++ }, [])
 
   const onType = async (val) => {
-    setQ(val)
-    if (val.trim().length >= 1) {
-      try {
-        const r = await api.autocomplete(val.trim(), 8)
-        setAuto(r.data || [])
-        setErr(null)
-      } catch (e) { setErr(e.message) }
-    } else setAuto([])
+    const generation = ++queryGeneration.current
+    setQ(val); setAuto([]); setHits([]); setErr(null); setOpenCode(null)
+    if (!val.trim()) return
+    try {
+      const r = await api.autocomplete(val.trim(), 8)
+      if (generation === queryGeneration.current) setAuto(r.data || [])
+    } catch (e) { if (generation === queryGeneration.current) setErr(e.message) }
   }
 
   const doSearch = async () => {
+    const generation = ++queryGeneration.current
+    setAuto([]); setHits([]); setErr(null); setOpenCode(null)
     if (!q.trim()) return
     try {
       const r = await api.search(q.trim())
-      setHits(r.data || [])
-      setErr(null)
-    } catch (e) { setErr(e.message) }
+      if (generation === queryGeneration.current) setHits(r.data || [])
+    } catch (e) { if (generation === queryGeneration.current) setErr(e.message) }
   }
 
+  const changeAddress = (val) => {
+    lookupGeneration.current++
+    setAddr(val); setLookupRes(null); setErr(null)
+  }
   const doLookup = async () => {
+    const generation = ++lookupGeneration.current
+    setLookupRes(null); setErr(null)
     if (!addr.trim()) return
     try {
       const r = await api.lookup(addr.trim())
-      setLookupRes(r.data)
-      setErr(null)
-    } catch (e) { setErr(e.message) }
+      if (generation === lookupGeneration.current) setLookupRes(r.data)
+    } catch (e) { if (generation === lookupGeneration.current) setErr(e.message) }
   }
+
+  const lookupScore = Number.isFinite(lookupRes?.confidenceScore) && lookupRes.confidenceScore >= 0 && lookupRes.confidenceScore <= 1
+    ? Math.round(lookupRes.confidenceScore * 100) + '%'
+    : 'Chưa xác định'
 
   useVinaPageExport({
     title: 'Tìm kiếm & Chuẩn hóa Địa chỉ 2025',
@@ -73,24 +87,24 @@ export function Search() {
   }, [hits, auto, lookupRes, q, addr])
 
   return (
-    <>
-      <div className="toolbar">
-        <div><h1>Tìm kiếm & Chuẩn hóa Địa chỉ 2025</h1><div className="muted">Gợi ý Autocomplete tức thời (không dấu/có dấu) và chuẩn hóa địa chỉ cũ sang chuẩn 2 cấp + Mã CQT TT78.</div></div>
+    <section className="geo-search-workspace">
+      <div className="toolbar geo-search-head">
+        <div><h1>Tìm kiếm & Chuẩn hóa địa chỉ 2025</h1><div className="muted">Tra cứu tên và mã địa danh trong danh mục; địa chỉ hệ thống trả về là gợi ý tham chiếu, cần đối chiếu địa giới theo thời điểm trước khi sử dụng.</div></div>
         <div className="sp" />
       </div>
       {err && <Flash msg={{ ok: false, text: err }} onDismiss={() => setErr(null)} />}
 
-      <div className="charts-grid">
-        <div className="card">
+      <div className="charts-grid geo-search-board">
+        <div className="card geo-search-card geo-search-query">
           <div className="card-header"><h2 className="card-title">Tìm kiếm & Autocomplete</h2></div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input value={q} onChange={e => onType(e.target.value)} placeholder="Nhập tên tỉnh, mã GSO, phường/xã, quận cũ…" onKeyDown={e => e.key === 'Enter' && doSearch()} />
-            <button type="button" className="btn" onClick={doSearch}>Tìm</button>
+          <div className="geo-search-input-row" style={{ display: 'flex', gap: 8 }}>
+            <input aria-label="Tên hoặc mã địa danh" value={q} onChange={e => onType(e.target.value)} placeholder="Nhập tên tỉnh, mã GSO, phường/xã, quận cũ…" onKeyDown={e => e.key === 'Enter' && doSearch()} />
+            <button type="button" className="btn" disabled={!q.trim()} onClick={doSearch}>Tìm</button>
           </div>
           {auto.length > 0 && (
-            <div style={{ marginTop: 10, border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
+            <div className="geo-search-suggestions" style={{ marginTop: 10, border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
               {auto.map((a, i) => (
-                <div key={i} className="clickable" style={{ padding: '8px 12px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', cursor: 'pointer' }}
+                <div key={i} className="clickable geo-search-suggestion" style={{ padding: '8px 12px', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', cursor: 'pointer' }}
                   onClick={() => a.code && setOpenCode(a.code)}>
                   <div><b>{a.label}</b><div className="muted">{a.subLabel}</div></div>
                   <span className="badge info">{a.level}</span>
@@ -100,32 +114,32 @@ export function Search() {
           )}
         </div>
 
-        <div className="card">
+        <div className="card geo-search-card geo-search-address">
           <div className="card-header"><h2 className="card-title">Chuẩn hóa Địa chỉ (Address Lookup)</h2></div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input value={addr} onChange={e => setAddr(e.target.value)} placeholder="VD: Phường Sài Gòn, Quận 1, Bình Dương" onKeyDown={e => e.key === 'Enter' && doLookup()} />
-            <button type="button" className="btn" onClick={doLookup}>Chuẩn hóa</button>
+          <div className="geo-search-input-row" style={{ display: 'flex', gap: 8 }}>
+            <input aria-label="Địa chỉ cần đối chiếu" value={addr} onChange={e => changeAddress(e.target.value)} placeholder="Nhập địa chỉ cần đối chiếu, ghi rõ tỉnh/thành nếu biết" onKeyDown={e => e.key === 'Enter' && doLookup()} />
+            <button type="button" className="btn" disabled={!addr.trim()} onClick={doLookup}>Chuẩn hóa</button>
           </div>
           {lookupRes && (
-            <div style={{ marginTop: 12, padding: 12, borderRadius: 8, background: lookupRes.ok ? 'var(--ok-bg)' : 'var(--err-bg)', border: `1px solid ${lookupRes.ok ? 'var(--ok-border)' : 'var(--err-border)'}` }}>
-              {lookupRes.ok ? (
+            <div className="geo-search-result" data-match={lookupRes.ok === true ? 'suggested' : 'unmatched'}>
+              {lookupRes.ok === true ? (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <span className="muted">Địa chỉ chuẩn 2025:</span>
-                    <span className="badge success">Độ tin cậy: {Math.round((lookupRes.confidenceScore || 0.9) * 100)}%</span>
+                    <span className="muted">Địa chỉ hệ thống gợi ý:</span>
+                    <span className="badge info geo-search-score">Điểm khớp tham chiếu: {lookupScore}</span>
                   </div>
-                  <div style={{ fontWeight: 800, fontSize: 15, margin: '4px 0' }}>{lookupRes.canonicalAddress}</div>
+                  <div style={{ fontWeight: 800, fontSize: 15, margin: '4px 0' }}>{typeof lookupRes.canonicalAddress === 'string' && lookupRes.canonicalAddress.trim() ? lookupRes.canonicalAddress : 'Chưa có địa chỉ gợi ý'}</div>
                   <div className="muted">
-                    {lookupRes.note} · Mã CQT: <b className="mono">{lookupRes.taxAuthorityCode || '—'}</b> · Zone: <b className="mono">{lookupRes.defaultZoneCode || '—'}</b>
+                    {lookupRes.note} · Mã CQT ghi kèm: <b className="mono">{lookupRes.taxAuthorityCode || '—'}</b> · Zone ghi kèm: <b className="mono">{lookupRes.defaultZoneCode || '—'}</b>
                   </div>
                 </>
-              ) : <div>{lookupRes.note}</div>}
+              ) : <div>{lookupRes.note || 'Chưa có kết quả gợi ý địa chỉ.'}</div>}
             </div>
           )}
         </div>
       </div>
 
-      <div className="card" style={{ padding: 0 }}>
+      <div className="card geo-search-results-table" style={{ padding: 0 }}>
         <div className="table-wrap" style={{ border: 'none' }}>
           <table><thead><tr><th>Loại</th><th>Tên đơn vị</th><th>Chi tiết</th><th>Mã tỉnh</th></tr></thead>
             <tbody>{hits.map((h, i) => (
@@ -138,7 +152,7 @@ export function Search() {
         </div>
       </div>
       <ProvinceDrawer code={openCode} onClose={() => setOpenCode(null)} />
-    </>
+    </section>
   )
 }
 
