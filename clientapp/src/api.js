@@ -42,7 +42,7 @@ export const api = {
   wards: (params) => req(`/wards${qs(params)}`),
   hierarchy: () => req('/hierarchy'),
   autocomplete: (q, limit = 12) => req(`/autocomplete${qs({ q, limit })}`, { cache: 'no-store' }),
-  distance: (from, to) => req(`/distance${qs({ from, to })}`),
+  distance: (from, to, opts = {}) => req(`/distance${qs({ from, to })}`, { cache: 'no-store', ...(opts.signal ? { signal: opts.signal } : {}) }),
   lookup: (address) => req('/lookup', { method: 'POST', body: { address } }),
   lookupBatch: (addresses) => req('/lookup/batch', { method: 'POST', body: { addresses } }),
   search: (q) => req(`/search${qs({ q })}`, { cache: 'no-store' }),

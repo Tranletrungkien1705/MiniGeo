@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import { api, exportCurrentTable } from '../api'
 import { Pagination } from '../components/EnterprisePrimitives'
@@ -548,70 +548,210 @@ export function Convert() {
   )
 }
 
+// Distance is a reference read, not a road route or delivery promise.
+function distanceCatalogRows(data) {
+  if (!Array.isArray(data)) throw new Error('Danh mục tỉnh không hợp lệ.')
+  const seen = new Set()
+  return data.map(row => {
+    if (typeof row?.code !== 'string' || !row.code || row.code !== row.code.trim() ||
+        typeof row.name !== 'string' || !row.name.trim() || seen.has(row.code))
+      throw new Error('Danh mục tỉnh chưa xác minh được mã duy nhất.')
+    seen.add(row.code)
+    return { code: row.code, name: row.name }
+  })
+}
+
+function distancePrefill(search, rows) {
+  const params = new URLSearchParams(search)
+  const exact = key => {
+    const values = params.getAll(key)
+    return values.length === 1 && rows.some(row => row.code === values[0]) ? values[0] : ''
+  }
+  const from = exact('from'), to = exact('to')
+  return { from, to, invalid: (params.has('from') && !from) || (params.has('to') && !to) }
+}
+
+function distancePayload(data, pair) {
+  const finite = x => typeof x === 'number' && Number.isFinite(x)
+  const lat = x => finite(x) && x >= -90 && x <= 90
+  const lng = x => finite(x) && x >= -180 && x <= 180
+  if (!data || data.ok !== true || data.fromCode !== pair.from || data.toCode !== pair.to ||
+      data.fromName !== pair.fromName || data.toName !== pair.toName ||
+      !lat(data.fromLat) || !lng(data.fromLng) || !lat(data.toLat) || !lng(data.toLng) ||
+      !finite(data.distanceKm) || data.distanceKm < 0 || !finite(data.estimatedHours) || data.estimatedHours < 0 ||
+      typeof data.bearing !== 'string' || !data.bearing.trim()) return null
+  if (pair.from === pair.to && (data.distanceKm !== 0 || data.estimatedHours !== 0 ||
+      data.fromLat !== data.toLat || data.fromLng !== data.toLng)) return null
+  return data
+}
+
+function distanceOwnerCurrent(snapshot, page, generation, selection, liveUrl, visible) {
+  return Boolean(snapshot?.page && snapshot.page === page && snapshot.generation === generation &&
+    page.url === liveUrl && visible && snapshot.pair.from === selection.from && snapshot.pair.to === selection.to)
+}
+
 export function Distance() {
-  const [provs, setProvs] = useState([])
-  const [from, setFrom] = useState('01')
-  const [to, setTo] = useState('79')
-  const [res, setRes] = useState(null)
+  const [catalog, setCatalog] = useState({ status: 'loading', rows: [] })
+  const [selection, setSelection] = useState({ from: '', to: '' })
+  const [accepted, setAccepted] = useState(null)
+  const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
+  const [urlWarning, setUrlWarning] = useState(false)
   const loc = useLocation()
-
-  useEffect(() => {
-    const p = new URLSearchParams(loc.search).get('from')
-    if (p) setFrom(p)
-    api.provinces()
-      .then(r => { setProvs(r.data || []); setErr(null) })
-      .catch(e => setErr(e.message))
-  }, [])
-
-  const calc = () => {
-    if (!from || !to) return
-    api.distance(from, to)
-      .then(r => { setRes(r.data); setErr(null) })
-      .catch(e => { setErr(e.message); setRes(null) })
+  const routeKey = loc.key + '|' + loc.pathname + loc.search + loc.hash
+  const pageRef = useRef(null)
+  const generation = useRef(0)
+  const selectionRef = useRef({ from: '', to: '' })
+  const requestRef = useRef(null)
+  const acceptedRef = useRef(null)
+  // HashRouter route plus the outer URL prevents an old closure acting before React commits.
+  const liveUrl = () => window.location.pathname + window.location.search + window.location.hash
+  const isCurrent = snapshot => distanceOwnerCurrent(snapshot, pageRef.current, generation.current,
+    selectionRef.current, liveUrl(), document.visibilityState !== 'hidden')
+  const invalidate = () => {
+    generation.current++
+    requestRef.current?.abort()
+    requestRef.current = null
+    acceptedRef.current = null
+    setAccepted(null)
+    setBusy(false)
+    setErr(null)
   }
 
-  useEffect(() => { calc() }, [from, to])
+  useEffect(() => {
+    let alive = true
+    api.provinces().then(r => {
+      if (!alive) return
+      setCatalog({ status: 'ready', rows: distanceCatalogRows(r.data) })
+    }).catch(() => {
+      if (alive) setCatalog({ status: 'error', rows: [] })
+    })
+    return () => { alive = false }
+  }, [])
 
-  useVinaPageExport({
-    title: 'Tính Khoảng cách & Phương vị Haversine',
-    onExportExcel: () => exportCurrentTable(
-      'xlsx',
-      'Tính Khoảng cách và Phương vị Haversine',
-      ['Tỉnh đi', 'Tỉnh đến', 'Khoảng cách chim bay (km)', 'Phương vị', 'Ước tính đường bộ (giờ)'],
-      res ? [[res.fromName, res.toName, res.distanceKm, res.bearing, res.estimatedHours]] : [[from, to, 0, '—', 0]],
-      'KhoangCachHaversine'
-    ),
-    onExportPdf: () => exportCurrentTable(
-      'pdf',
-      'TÍNH KHOẢNG CÁCH & PHƯƠNG VỊ HAVERSINE',
-      ['Tỉnh đi', 'Tỉnh đến', 'Khoảng cách (km)', 'Phương vị', 'Ước tính (giờ)'],
-      res ? [[res.fromName, res.toName, res.distanceKm, res.bearing, res.estimatedHours]] : [[from, to, 0, '—', 0]]
-    )
-  }, [from, to, res])
+  useLayoutEffect(() => {
+    pageRef.current = { key: routeKey, url: liveUrl() }
+    invalidate()
+    const pref = catalog.status === 'ready' ? distancePrefill(loc.search, catalog.rows) : { from: '', to: '', invalid: false }
+    selectionRef.current = { from: pref.from, to: pref.to }
+    setSelection(selectionRef.current)
+    setUrlWarning(pref.invalid)
+    return () => {
+      pageRef.current = null
+      generation.current++
+      requestRef.current?.abort()
+      requestRef.current = null
+      acceptedRef.current = null
+    }
+  }, [routeKey, catalog])
 
+  useEffect(() => {
+    const clear = () => invalidate()
+    const hidden = () => { if (document.visibilityState === 'hidden') clear() }
+    window.addEventListener('pagehide', clear)
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      window.removeEventListener('pagehide', clear)
+      document.removeEventListener('visibilitychange', hidden)
+    }
+  }, [])
+
+  const editSelection = (key, value) => {
+    invalidate()
+    const code = catalog.rows.some(row => row.code === value) ? value : ''
+    selectionRef.current = { ...selectionRef.current, [key]: code }
+    setSelection(selectionRef.current)
+    setUrlWarning(false)
+  }
+
+  const calc = async e => {
+    e.preventDefault()
+    const page = pageRef.current
+    if (!page || page.url !== liveUrl() || document.visibilityState === 'hidden' || catalog.status !== 'ready') return
+    const from = catalog.rows.find(row => row.code === selectionRef.current.from)
+    const to = catalog.rows.find(row => row.code === selectionRef.current.to)
+    if (!from || !to || requestRef.current) return
+    invalidate()
+    const snapshot = { page, generation: generation.current, pair: { from: from.code, to: to.code, fromName: from.name, toName: to.name } }
+    const controller = new AbortController()
+    requestRef.current = controller
+    setBusy(true)
+    try {
+      const response = await api.distance(snapshot.pair.from, snapshot.pair.to, { signal: controller.signal })
+      if (!isCurrent(snapshot) || requestRef.current !== controller) return
+      const data = distancePayload(response.data, snapshot.pair)
+      if (!data) throw new Error('Phản hồi không khớp cặp tỉnh đã chọn.')
+      const record = { snapshot, data }
+      acceptedRef.current = record
+      setAccepted(record)
+    } catch (e) {
+      if (isCurrent(snapshot) && requestRef.current === controller) setErr(e.message || 'Không tính được khoảng cách.')
+    } finally {
+      if (isCurrent(snapshot) && requestRef.current === controller) {
+        requestRef.current = null
+        setBusy(false)
+      }
+    }
+  }
+
+  const res = accepted && acceptedRef.current === accepted && isCurrent(accepted.snapshot) ? accepted.data : null
+  const exportDistance = kind => {
+    if (!accepted || acceptedRef.current !== accepted || !isCurrent(accepted.snapshot))
+      throw new Error('Kết quả tuyến này không còn hiện hành. Vui lòng tính lại.')
+    const row = accepted.data
+    return exportCurrentTable(kind, 'Khoảng cách & phương vị Haversine',
+      ['Tỉnh đi', 'Tỉnh đến', 'Khoảng cách chim bay (km)', 'Phương vị', 'Ước tính tham chiếu (giờ; ×1,18 / 62)'],
+      [[row.fromName, row.toName, row.distanceKm, row.bearing, row.estimatedHours]], 'KhoangCachHaversine')
+  }
+  useVinaPageExport(res ? {
+    screenKey: 'geo-distance', title: 'Khoảng cách & phương vị Haversine',
+    onExportExcel: () => exportDistance('xlsx'), onExportPdf: () => exportDistance('pdf')
+  } : null)
+
+  const canCalculate = catalog.status === 'ready' && !!selection.from && !!selection.to && !busy
   return (
-    <>
-      <div className="toolbar">
-        <div><h1>Tính Khoảng cách & Phương vị (Haversine)</h1><div className="muted">Tính khoảng cách đường chim bay, hướng di chuyển và thời gian ước tính giữa các ĐVHC cấp tỉnh.</div></div>
-        <div className="sp" />
-        <NavLink to={`/estimator?from=${from}&to=${to}`} className="btn sm">Tính cước & Lead-Time tuyến này →</NavLink>
-      </div>
-      {err && <Flash msg={{ ok: false, text: err }} onDismiss={() => setErr(null)} />}
-      <div className="card">
-        <div className="form-grid" style={{ alignItems: 'end' }}>
-          <div><label>Từ Tỉnh / Thành phố</label><select value={from} onChange={e => setFrom(e.target.value)}>{provs.length === 0 && <option value="">— Đang tải Tỉnh/TP —</option>}{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
-          <div><label>Đến Tỉnh / Thành phố</label><select value={to} onChange={e => setTo(e.target.value)}>{provs.length === 0 && <option value="">— Đang tải Tỉnh/TP —</option>}{provs.map(p => <option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></div>
-          <div><button type="button" className="btn" style={{ width: '100%' }} onClick={calc}>Tính khoảng cách</button></div>
+    <section className="geo-search-workspace" aria-label="Khoảng cách giữa tỉnh">
+      <header className="geo-search-head">
+        <h1>Khoảng cách &amp; phương vị</h1>
+        <p className="muted">Chọn hai tỉnh hoặc thành phố. Kết quả là khoảng cách đường chim bay giữa tọa độ trung tâm, không phải tuyến đường bộ thực tế.</p>
+      </header>
+      <div className="card geo-search-card" style={{ background: 'var(--gs-paper)', border: '1px solid var(--gs-line)', borderRadius: 14 }}>
+        <form onSubmit={calc} aria-busy={busy}>
+          <div className="form-grid" style={{ alignItems: 'end' }}>
+            <div><label htmlFor="distance-from">Từ tỉnh / thành phố</label><select id="distance-from" style={{ minHeight: 45, width: '100%' }} value={selection.from} disabled={catalog.status !== 'ready'} onChange={e => editSelection('from', e.target.value)}>
+              <option value="">Chọn điểm đi</option>
+              {catalog.rows.map(p => <option key={p.code} value={p.code}>{p.code} · {p.name}</option>)}
+            </select></div>
+            <div><label htmlFor="distance-to">Đến tỉnh / thành phố</label><select id="distance-to" style={{ minHeight: 45, width: '100%' }} value={selection.to} disabled={catalog.status !== 'ready'} onChange={e => editSelection('to', e.target.value)}>
+              <option value="">Chọn điểm đến</option>
+              {catalog.rows.map(p => <option key={p.code} value={p.code}>{p.code} · {p.name}</option>)}
+            </select></div>
+            <div><button type="submit" className="btn" style={{ width: '100%' }} disabled={!canCalculate}>Tính khoảng cách</button></div>
+          </div>
+        </form>
+        <div className="muted" role="status" style={{ minHeight: 26, marginTop: 12 }} aria-live="polite">
+          {catalog.status === 'loading' ? 'Đang tải danh mục tỉnh…'
+            : catalog.status === 'error' ? 'Không xác minh được danh mục tỉnh. Vui lòng tải lại trang.'
+            : catalog.rows.length === 0 ? 'Danh mục tỉnh chưa có dữ liệu.'
+            : busy ? 'Đang tính khoảng cách cho cặp tỉnh đã chọn…'
+            : urlWarning ? 'Mã tỉnh trong đường dẫn chưa xác minh được. Hãy chọn lại.'
+            : !selection.from || !selection.to ? 'Chọn đủ điểm đi và điểm đến để tính.'
+            : res ? 'Đã tính cho đúng cặp tỉnh đã chọn.' : 'Nhấn Tính khoảng cách để xem kết quả.'}
         </div>
+        {err && <Flash msg={{ ok: false, text: err }} onDismiss={() => setErr(null)} />}
       </div>
       {res && (
-        <div className="kpi-grid">
-          <div className="kpi"><div className="kpi-label">Khoảng cách chim bay</div><div className="kpi-val" style={{ color: 'var(--brand)' }}>{res.distanceKm.toLocaleString('vi-VN')} km</div><div className="kpi-sub"><span>{res.fromName} → {res.toName}</span></div></div>
-          <div className="kpi"><div className="kpi-label">Phương vị (Bearing)</div><div className="kpi-val">{res.bearing}</div><div className="kpi-sub"><span>Hướng di chuyển chính</span></div></div>
-          <div className="kpi"><div className="kpi-label">Ước tính đường bộ cơ sở</div><div className="kpi-val">{res.estimatedHours} giờ</div><div className="kpi-sub"><span>Tốc độ TB 62 km/h (chưa gồm đèo/cửa khẩu)</span></div></div>
+        <div className="card geo-search-card" style={{ border: '1px solid var(--gs-line)', borderRadius: 14, background: 'var(--gs-paper)' }}>
+          <div className="card-header"><h2>{res.fromName} → {res.toName}</h2></div>
+          <div className="kpi-grid">
+            <div className="kpi"><div className="kpi-label">Khoảng cách chim bay</div><div className="kpi-val" style={{ color: 'var(--gs-primary)' }}>{res.distanceKm.toLocaleString('vi-VN')} km</div><div className="kpi-sub">Giữa hai tọa độ trung tâm</div></div>
+            <div className="kpi"><div className="kpi-label">Phương vị</div><div className="kpi-val">{res.bearing}</div><div className="kpi-sub">Hướng tính từ điểm đi</div></div>
+            <div className="kpi"><div className="kpi-label">Ước tính tham chiếu</div><div className="kpi-val">{res.estimatedHours} giờ</div><div className="kpi-sub">Chim bay × 1,18 / 62 km/h giả định</div></div>
+          </div>
+          <p className="muted">Không dùng kết quả này làm thời gian giao hàng thực tế; chưa tính đường đi, giao thông hay thời gian chờ.</p>
+          <NavLink to={'/estimator?' + new URLSearchParams({ from: res.fromCode, to: res.toCode }).toString()} className="btn sm">Mở ước tính tuyến này →</NavLink>
         </div>
       )}
-    </>
+    </section>
   )
 }
